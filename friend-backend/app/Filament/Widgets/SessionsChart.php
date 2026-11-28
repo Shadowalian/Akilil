@@ -15,6 +15,11 @@ use Illuminate\Support\Carbon;
 class SessionsChart extends ChartWidget
 {
     protected static ?string $heading = 'Bookings (last 14 days)';
+    public static function canView(): bool
+    {
+        return auth()->user()?->hasRole('admin') ?? false;
+    }
+
     protected static ?int $sort = 2;
 
     protected function getData(): array
@@ -27,7 +32,7 @@ class SessionsChart extends ChartWidget
             ->groupBy('d')->pluck('c', 'd');
 
         $revenue = Transaction::whereIn('status', ['succeeded'])
-            ->whereIn('type', ['payment', 'subscription'])
+            ->whereIn('type', ['payment', 'subscription', 'gift'])
             ->whereBetween('created_at', [$start, $end])
             ->selectRaw('DATE(created_at) as d, SUM(amount_cents) as c')
             ->groupBy('d')->pluck('c', 'd');
@@ -44,8 +49,8 @@ class SessionsChart extends ChartWidget
 
         return [
             'datasets' => [
-                ['label' => 'Bookings',  'data' => $apptSeries,    'borderColor' => '#1A9FC4', 'backgroundColor' => 'rgba(26,159,196,0.18)'],
-                ['label' => 'Revenue $', 'data' => $revenueSeries, 'borderColor' => '#FE814B', 'backgroundColor' => 'rgba(254,129,75,0.18)', 'yAxisID' => 'y1'],
+                ['label' => 'Bookings',  'data' => $apptSeries,    'borderColor' => '#F97316', 'backgroundColor' => 'rgba(249,115,22,0.14)'],
+                ['label' => 'Paid ('.config('akilil.currency').')', 'data' => $revenueSeries, 'borderColor' => '#0EA5B7', 'backgroundColor' => 'rgba(14,165,183,0.14)', 'yAxisID' => 'y1'],
             ],
             'labels' => $labels,
         ];
@@ -58,7 +63,7 @@ class SessionsChart extends ChartWidget
         return [
             'scales' => [
                 'y'    => ['position' => 'left',  'beginAtZero' => true, 'title' => ['display' => true, 'text' => 'Bookings']],
-                'y1'   => ['position' => 'right', 'beginAtZero' => true, 'grid' => ['drawOnChartArea' => false], 'title' => ['display' => true, 'text' => 'Revenue $']],
+                'y1'   => ['position' => 'right', 'beginAtZero' => true, 'grid' => ['drawOnChartArea' => false], 'title' => ['display' => true, 'text' => 'Paid ('.config('akilil.currency').')']],
             ],
         ];
     }

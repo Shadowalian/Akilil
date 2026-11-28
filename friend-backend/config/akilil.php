@@ -49,6 +49,16 @@ return [
     // Ethiopian birr unless the deployment says otherwise.
     'currency' => env('AKILIL_CURRENCY', 'ETB'),
 
+    // Switches the admin team can flip at runtime (Settings page).
+    'registrations_open'        => (bool) env('AKILIL_REGISTRATIONS_OPEN', true),
+    'professional_signups_open' => (bool) env('AKILIL_PRO_SIGNUPS_OPEN', true),
+
+    // Banner shown at the top of both apps (e.g. planned maintenance).
+    'notice' => [
+        'enabled' => false,
+        'text'    => '',
+    ],
+
     'fees' => [
         // Platform commission kept from each completed session / group seat.
         'session_percent' => (float) env('AKILIL_FEE_SESSION_PERCENT', 20),

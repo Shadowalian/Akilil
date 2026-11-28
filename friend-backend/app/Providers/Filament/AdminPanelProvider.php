@@ -25,7 +25,7 @@ use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /**
- * Filament admin panel for Akilil — aqua brand matching the Flutter apps.
+ * Filament admin panel for Akilil, themed with the same tokens as the apps.
  */
 class AdminPanelProvider extends PanelProvider
 {
@@ -36,102 +36,64 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->brandName('Akilil Admin')
-            ->login()
+            ->brandLogo(fn () => view('filament.brand'))
+            ->brandLogoHeight('28px')
+            ->favicon(asset('brand/akilil-mark.svg'))
+            ->login(\App\Filament\Pages\Auth\Login::class)
+            ->passwordReset()
             ->darkMode(false)
             ->defaultThemeMode(ThemeMode::Light)
-            ->font('Urbanist')
+            ->font('Geist', provider: \Filament\FontProviders\LocalFontProvider::class)
+            ->sidebarCollapsibleOnDesktop()
+            ->maxContentWidth(\Filament\Support\Enums\MaxWidth::SevenExtraLarge)
+            ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->colors([
-                'primary' => Color::hex('#1A9FC4'),
-                'success' => Color::hex('#10B981'),
-                'warning' => Color::hex('#FE814B'),
-                'info' => Color::hex('#3DB8D0'),
-                'danger' => Color::hex('#C0392B'),
-                'gray' => Color::hex('#3A4558'),
+                // Same palette as the apps (packages/core design_tokens.dart).
+                'primary' => [
+                    50 => '255, 247, 237', 100 => '255, 237, 213', 200 => '254, 215, 170', 300 => '253, 186, 116',
+                    400 => '251, 146, 60', 500 => '249, 115, 22', 600 => '204, 74, 10', 700 => '168, 60, 8',
+                    800 => '138, 49, 8', 900 => '107, 35, 4', 950 => '67, 20, 7',
+                ],
+                'info' => [
+                    50 => '236, 254, 255', 100 => '217, 246, 249', 200 => '165, 236, 243', 300 => '103, 221, 233',
+                    400 => '34, 199, 216', 500 => '14, 165, 183', 600 => '14, 124, 140', 700 => '14, 99, 112',
+                    800 => '17, 80, 91', 900 => '19, 67, 77', 950 => '8, 43, 51',
+                ],
+                'success' => Color::Green,
+                'warning' => Color::Amber,
+                'danger'  => Color::Red,
+                'gray'    => Color::Stone,
             ])
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
-                fn (): HtmlString => new HtmlString(<<<'HTML'
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --akilil-bg: #F5F9FA;
-    --akilil-primary: #1A9FC4;
-    --akilil-primary-dark: #1282A2;
-    --akilil-accent: #FE814B;
-    --akilil-teal: #3ECF8E;
-    --akilil-mid: #3DB8D0;
-    --font-family: 'Urbanist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  }
-  body, .fi-body, .fi-simple-layout, .fi-main-ctn, .fi-topbar, .fi-sidebar, input, button, select, textarea {
-    font-family: 'Urbanist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-  }
-  .fi-body, .fi-simple-layout, .fi-main-ctn {
-    background-color: var(--akilil-bg) !important;
-  }
-  .fi-simple-main {
-    background: linear-gradient(160deg, #D6F0F7 0%, #F5F9FA 48%, #E8F4F7 100%) !important;
-    border-radius: 20px !important;
-    border: 1px solid rgba(26, 159, 196, 0.15) !important;
-    box-shadow: 0 12px 36px rgba(26, 159, 196, 0.1) !important;
-  }
-  .fi-btn-primary, .fi-btn.fi-color-primary {
-    --c-400: 26, 159, 196;
-    --c-500: 26, 159, 196;
-    --c-600: 18, 130, 162;
-    border-radius: 12px !important;
-    font-weight: 700 !important;
-    box-shadow: 0 4px 14px rgba(26, 159, 196, 0.25) !important;
-    transition: all 0.2s ease-in-out !important;
-  }
-  .fi-btn-primary:hover, .fi-btn.fi-color-primary:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(26, 159, 196, 0.35) !important;
-  }
-  .fi-section, .fi-card, .fi-ta-ctn {
-    border-radius: 16px !important;
-    border: 1px solid rgba(26, 159, 196, 0.12) !important;
-    box-shadow: 0 2px 12px rgba(20, 40, 60, 0.04) !important;
-  }
-  .fi-sidebar-item-active .fi-sidebar-item-button {
-    background-color: rgba(26, 159, 196, 0.12) !important;
-    color: #1A9FC4 !important;
-    border-radius: 10px !important;
-    font-weight: 700 !important;
-  }
-  .fi-badge {
-    border-radius: 9999px !important;
-    font-weight: 600 !important;
-  }
-  .fi-topbar {
-    border-bottom: 1px solid rgba(26, 159, 196, 0.1) !important;
-    background: rgba(255, 255, 255, 0.95) !important;
-    backdrop-filter: blur(8px) !important;
-  }
-</style>
-HTML),
+                fn (): HtmlString => new HtmlString(
+                    '<link rel="stylesheet" href="'.asset('css/akilil-admin.css').'?v='.@filemtime(public_path('css/akilil-admin.css')).'">'
+                ),
             )
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([
                 \App\Filament\Pages\Dashboard::class,
                 TwoFactorSetup::class,
+                \App\Filament\Pages\PlatformSettings::class,
+                \App\Filament\Pages\Broadcast::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
-                Widgets\AccountWidget::class,
+                \App\Filament\Widgets\NeedsAttention::class,
                 \App\Filament\Widgets\StatsOverview::class,
                 \App\Filament\Widgets\SessionsChart::class,
                 \App\Filament\Widgets\RevenueChart::class,
             ])
             ->navigationGroups([
+                'Safety',
                 'Care',
                 'People',
-                'Finance',
-                'Safety',
                 'Community',
-                'Compliance',
+                'Live',
+                'Finance',
+                'Catalog',
+                'Platform',
             ])
             ->userMenuItems([
                 'logout' => MenuItem::make()->label('Log out')->url(fn () => route('filament.admin.auth.logout')),

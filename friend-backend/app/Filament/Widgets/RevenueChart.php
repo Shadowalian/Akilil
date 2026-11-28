@@ -14,6 +14,11 @@ use Illuminate\Support\Carbon;
 class RevenueChart extends ChartWidget
 {
     protected static ?string $heading = 'Revenue (last 12 months)';
+    public static function canView(): bool
+    {
+        return auth()->user()?->hasRole('admin') ?? false;
+    }
+
     protected static ?int $sort = 3;
 
     protected function getData(): array
@@ -26,7 +31,7 @@ class RevenueChart extends ChartWidget
             $end   = Carbon::now()->subMonths($i)->endOfMonth();
 
             $cents = (int) Transaction::whereIn('status', ['succeeded'])
-                ->whereIn('type', ['payment', 'subscription'])
+                ->whereIn('type', ['payment', 'subscription', 'gift'])
                 ->whereBetween('created_at', [$start, $end])
                 ->sum('amount_cents');
 
@@ -37,10 +42,10 @@ class RevenueChart extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label'           => 'Revenue $',
+                    'label'           => 'Paid ('.config('akilil.currency').')',
                     'data'            => $series,
-                    'backgroundColor' => '#1A9FC4',
-                    'borderColor'     => '#1282A2',
+                    'backgroundColor' => '#F97316',
+                    'borderColor'     => '#CC4A0A',
                 ],
             ],
             'labels' => $labels,

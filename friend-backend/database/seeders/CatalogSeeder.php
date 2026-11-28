@@ -18,6 +18,11 @@ class CatalogSeeder extends Seeder
 {
     public function run(): void
     {
+        // Languages professionals can offer (editable later in the admin panel).
+        foreach ([['en', 'English'], ['am', 'Amharic'], ['om', 'Afaan Oromo'], ['ti', 'Tigrinya'], ['so', 'Somali']] as [$code, $name]) {
+            \App\Models\Language::firstOrCreate(['code' => $code], ['name' => $name, 'is_active' => true]);
+        }
+
         $pillars = [
             'spiritual-psychiatry' => [
                 'name' => 'Spiritual Psychiatry',

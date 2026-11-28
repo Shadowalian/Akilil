@@ -100,6 +100,7 @@ class TodayScreen extends ConsumerWidget {
         ref.invalidate(_nextAppointmentProvider);
         ref.invalidate(_moodStreakProvider);
         ref.invalidate(_pillarCountsProvider);
+        ref.invalidate(platformStatusProvider);
       },
       body: ListView(
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
@@ -135,6 +136,7 @@ class TodayScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const PlatformNoticeBanner(padding: EdgeInsets.only(top: 20)),
           const SizedBox(height: 28),
           _NextSessionHero(nextAppt: nextAppt),
           const SizedBox(height: FriendLayout.sectionGap),

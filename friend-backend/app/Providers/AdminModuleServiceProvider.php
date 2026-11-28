@@ -41,6 +41,21 @@ class AdminModuleServiceProvider extends ServiceProvider
             Message::class,
             Vent::class,
             JournalEntry::class,
+            \App\Models\Payout::class,
+            \App\Models\Wallet::class,
+            \App\Models\RatingReview::class,
+            \App\Models\Recipe::class,
+            \App\Models\TherapyGroup::class,
+            \App\Models\TherapyGroupMeeting::class,
+            \App\Models\LiveStream::class,
+            \App\Models\Gift::class,
+            \App\Models\Category::class,
+            \App\Models\Specialty::class,
+            \App\Models\Language::class,
+            \App\Models\SubscriptionPlan::class,
+            \App\Models\CommunityReport::class,
+            \App\Models\SafetyPlan::class,
+            \App\Models\PlatformSetting::class,
         ];
         foreach ($models as $model) {
             $model::observe(AuditLogObserver::class);

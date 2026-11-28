@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\StaffAccess;
 use App\Filament\Resources\GiftResource\Pages;
 use App\Models\Gift;
 use Filament\Forms;
@@ -13,11 +14,18 @@ use Filament\Tables\Table;
 /** The live-gift catalogue: what viewers can send and what each costs. */
 class GiftResource extends Resource
 {
+    use StaffAccess;
+
+    protected static ?string $modelLabel = 'gift';
+    protected static ?string $pluralModelLabel = 'gifts';
+
+    protected static array $staffRoles = ['admin'];
+
     protected static ?string $model = Gift::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-gift';
 
-    protected static ?string $navigationGroup = 'Live';
+    protected static ?string $navigationGroup = 'Catalog';
 
     protected static ?int $navigationSort = 2;
 

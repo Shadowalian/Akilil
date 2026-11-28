@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 
@@ -21,48 +20,40 @@ use Spatie\Permission\Models\Role;
  */
 class RolesAndAdminSeeder extends Seeder
 {
+    /**
+     * Safe to run on every deploy: it never removes a role or touches an
+     * existing account. The first admin is created only when there is no
+     * admin at all, and in production only from explicit env values.
+     */
     public function run(): void
     {
-        // Wipe any existing role assignments to keep this idempotent.
-        DB::table('model_has_roles')->delete();
-        DB::table('roles')->delete();
-
-        $roles = [
-            'admin'     => 'Platform administrator',
-            'support'   => 'Customer support staff',
-            'moderator' => 'Community/content moderator',
-            // End-user / professional roles are NOT roles here; they live
-            // on users.role (Task 1 migration) so they don't go through
-            // the admin-side RBAC pipeline.
-        ];
-
-        foreach ($roles as $name => $description) {
+        foreach (['admin', 'support', 'moderator'] as $name) {
             Role::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
         }
 
-        // Optional: bootstrap admin user with sensible defaults. Password is
-        // a flag — change on first login. The user can also create admins
-        // through the /admin panel later (Task 6).
-        $email = env('BOOTSTRAP_ADMIN_EMAIL', 'admin@akilil.app');
-        $password = env('BOOTSTRAP_ADMIN_PASSWORD', 'changeme-9k2x');
+        if (User::role('admin')->exists()) {
+            return;
+        }
+
+        $email = env('BOOTSTRAP_ADMIN_EMAIL');
+        $password = env('BOOTSTRAP_ADMIN_PASSWORD');
+
+        if (app()->environment('production') && (! $email || ! $password || strlen($password) < 12)) {
+            $this->command?->warn('No admin yet. Set BOOTSTRAP_ADMIN_EMAIL and a BOOTSTRAP_ADMIN_PASSWORD of 12+ characters, then run db:seed again.');
+
+            return;
+        }
+
+        $email = $email ?: 'admin@akilil.app';
+        $password = $password ?: 'changeme-9k2x';
 
         $admin = User::firstOrCreate(
             ['email' => $email],
-            [
-                'name'              => 'Akilil Admin',
-                'password'          => Hash::make($password),
-                'email_verified_at' => now(),
-                // role column is added by Task 1 migration; setting it here
-                // would race the schema. Role assignment via spatie works
-                // without users.role, which is fine for now.
-            ]
+            ['name' => 'Akilil Admin', 'password' => Hash::make($password), 'email_verified_at' => now()],
         );
+        $admin->assignRole('admin');
 
-        $admin->syncRoles(['admin']);
-
-        $this->command->info(sprintf(
-            'Bootstrapped admin: %s (password from BOOTSTRAP_ADMIN_PASSWORD or default)',
-            $email
-        ));
+        // The panel makes them turn on two-step sign-in before anything else.
+        $this->command?->info("Bootstrapped admin {$email}. Sign in and set up two-step sign-in, then change the password.");
     }
 }

@@ -62,10 +62,15 @@ use App\Http\Controllers\Api\Live\LiveStreamController;
 use App\Models\Message;
 use Illuminate\Support\Facades\Route;
 
+Route::get('platform-status', \App\Http\Controllers\Api\PlatformStatusController::class)
+    ->middleware('throttle:120,1')->name('platform.status');
+
 /* ---- Public auth endpoints ---- */
 Route::middleware('throttle:60,1')->group(function () {
-    Route::post('auth/register',              RegisterController::class)->name('auth.register');
-    Route::post('auth/register-professional', RegisterProfessionalController::class)->name('auth.register-professional');
+    Route::post('auth/register',              RegisterController::class)
+        ->middleware(\App\Http\Middleware\EnsureSignupsOpen::class.':clients')->name('auth.register');
+    Route::post('auth/register-professional', RegisterProfessionalController::class)
+        ->middleware(\App\Http\Middleware\EnsureSignupsOpen::class.':professionals')->name('auth.register-professional');
 });
 
 // Login: 5 tries a minute per email+IP, on top of a 60/min IP ceiling.

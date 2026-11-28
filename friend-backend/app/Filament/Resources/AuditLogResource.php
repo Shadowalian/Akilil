@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\StaffAccess;
 use App\Filament\Resources\AuditLogResource\Pages;
 use App\Models\AuditLog;
 use Filament\Forms\Form;
@@ -18,9 +19,16 @@ use Filament\Tables\Table;
  */
 class AuditLogResource extends Resource
 {
+    use StaffAccess;
+
+    protected static ?string $modelLabel = 'audit log entry';
+    protected static ?string $pluralModelLabel = 'audit log';
+
+    protected static array $staffRoles = ['admin'];
+
     protected static ?string $model = AuditLog::class;
     protected static ?string $navigationIcon = 'heroicon-o-document-magnifying-glass';
-    protected static ?string $navigationGroup = 'Compliance';
+    protected static ?string $navigationGroup = 'Platform';
     protected static ?string $navigationLabel = 'Audit log';
     protected static ?int $navigationSort = 50;
 

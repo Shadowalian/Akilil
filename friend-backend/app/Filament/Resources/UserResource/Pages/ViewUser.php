@@ -14,6 +14,13 @@ class ViewUser extends ViewRecord
     {
         return [
             Actions\EditAction::make(),
+            Actions\ActionGroup::make(UserResource::accountActions(Actions\Action::class))
+                ->label('Actions')->button()->icon('heroicon-m-ellipsis-vertical'),
         ];
+    }
+
+    public function getRelationManagers(): array
+    {
+        return [];
     }
 }

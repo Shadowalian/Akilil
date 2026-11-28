@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\StaffAccess;
 use App\Filament\Resources\SafetyPlanResource\Pages;
 use App\Models\SafetyPlan;
 use Filament\Infolists;
@@ -13,6 +14,15 @@ use Filament\Tables\Table;
 /** Read-only: safety staff can read a person's plan when following up. */
 class SafetyPlanResource extends Resource
 {
+    use StaffAccess;
+
+    protected static ?int $navigationSort = 2;
+
+    protected static ?string $modelLabel = 'safety plan';
+    protected static ?string $pluralModelLabel = 'safety plans';
+
+    protected static array $staffRoles = ['admin', 'support'];
+
     protected static ?string $model = SafetyPlan::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-lifebuoy';

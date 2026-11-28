@@ -2,65 +2,99 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\StaffAccess;
 use App\Filament\Resources\AppointmentResource\Pages;
+use App\Filament\Support\Money;
 use App\Models\Appointment;
+use App\Services\AdminOperations;
 use Filament\Forms;
-use Filament\Forms\Form;
+use Filament\Infolists;
+use Filament\Infolists\Infolist;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
-/**
- * Bookings — mirrors the user app appointments + pro sessions agenda.
- */
+/** Every one-to-one, couples, family and cooking session booked in the apps. */
 class AppointmentResource extends Resource
 {
+    use StaffAccess;
+
     protected static ?string $model = Appointment::class;
-
     protected static ?string $navigationIcon = 'heroicon-o-calendar-days';
-
     protected static ?string $navigationGroup = 'Care';
-
     protected static ?string $navigationLabel = 'Bookings';
-
-    protected static ?string $modelLabel = 'Booking';
-
-    protected static ?string $pluralModelLabel = 'Bookings';
-
+    protected static ?string $modelLabel = 'booking';
     protected static ?int $navigationSort = 1;
+    protected static array $staffRoles = ['admin', 'support'];
+
+    public const STATUSES = [
+        'pending' => 'Pending', 'confirmed' => 'Confirmed', 'rescheduled' => 'Rescheduled',
+        'in_progress' => 'In progress', 'completed' => 'Completed', 'cancelled' => 'Cancelled', 'no_show' => 'No-show',
+    ];
+
+    public const FORMATS = [
+        'individual' => 'Individual', 'couples' => 'Couples', 'family' => 'Family', 'child' => 'Child', 'teen' => 'Teen',
+    ];
 
     public static function canCreate(): bool
     {
         return false;
     }
 
-    public static function form(Form $form): Form
+    public static function canEdit($record): bool
     {
-        return $form->schema([
-            Forms\Components\Section::make('Session')
+        return false;
+    }
+
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist->schema([
+            Infolists\Components\Section::make('Session')
+                ->columns(4)
                 ->schema([
-                    Forms\Components\TextInput::make('id')->label('Booking #')->disabled(),
-                    Forms\Components\TextInput::make('client.name')->label('Client')->disabled(),
-                    Forms\Components\TextInput::make('professional.name')->label('Counselor')->disabled(),
-                    Forms\Components\TextInput::make('professionalProfile.category.name')->label('Pillar')->disabled(),
-                    Forms\Components\TextInput::make('scheduled_at')->disabled(),
-                    Forms\Components\TextInput::make('duration_minutes')->suffix('min')->disabled(),
-                    Forms\Components\TextInput::make('session_type')->disabled(),
-                    Forms\Components\TextInput::make('status')->disabled(),
-                ])
-                ->columns(2),
-            Forms\Components\Section::make('Payment')
+                    Infolists\Components\TextEntry::make('scheduled_at')->label('When')->dateTime('D, M j, Y · g:i A'),
+                    Infolists\Components\TextEntry::make('duration_minutes')->label('Length')->suffix(' min'),
+                    Infolists\Components\TextEntry::make('status')->badge()
+                        ->formatStateUsing(fn ($state) => self::STATUSES[$state] ?? $state)->color(fn ($state) => self::statusColor($state)),
+                    Infolists\Components\TextEntry::make('care_format')->label('Format')
+                        ->formatStateUsing(fn ($state) => self::FORMATS[$state] ?? 'Individual'),
+                    Infolists\Components\TextEntry::make('client.name')->label('Booked by')
+                        ->url(fn (Appointment $r) => $r->user_id ? UserResource::getUrl('view', ['record' => $r->user_id]) : null),
+                    Infolists\Components\TextEntry::make('dependent.name')->label('For (family member)')->placeholder('Themselves'),
+                    Infolists\Components\TextEntry::make('professional.name')->label('Professional')
+                        ->url(fn (Appointment $r) => $r->professional_user_id ? UserResource::getUrl('view', ['record' => $r->professional_user_id]) : null),
+                    Infolists\Components\TextEntry::make('professionalProfile.category.name')->label('Pillar')->badge(),
+                    Infolists\Components\TextEntry::make('recipe.title')->label('Recipe')->placeholder('—'),
+                    Infolists\Components\TextEntry::make('ingredients_confirmed_at')->label('Ingredients ready')->dateTime()->placeholder('—'),
+                    Infolists\Components\TextEntry::make('user_timezone')->label('Client time zone'),
+                    Infolists\Components\TextEntry::make('professional_timezone')->label('Professional time zone'),
+                ]),
+            Infolists\Components\Section::make('Money')
+                ->columns(4)
                 ->schema([
-                    Forms\Components\TextInput::make('price_cents')
-                        ->label('Price')
-                        ->formatStateUsing(fn ($state, Appointment $record) =>
-                            number_format(((int) $state) / 100, 2).' '.($record->currency ?? 'USD')
-                        )
-                        ->disabled(),
-                    Forms\Components\TextInput::make('user_timezone')->disabled(),
-                    Forms\Components\TextInput::make('professional_timezone')->disabled(),
-                ])
-                ->columns(3),
+                    Infolists\Components\TextEntry::make('price_cents')->label('Paid')
+                        ->formatStateUsing(fn ($state, Appointment $r) => (int) $state > 0 ? Money::format($state, $r->currency) : 'Free'),
+                    Infolists\Components\TextEntry::make('refunded_cents')->label('Refunded')
+                        ->formatStateUsing(fn ($state, Appointment $r) => Money::format($state, $r->currency)),
+                    Infolists\Components\TextEntry::make('cancelled_at')->dateTime()->placeholder('—'),
+                    Infolists\Components\TextEntry::make('cancellation_reason')->label('Cancellation reason')->placeholder('—'),
+                ]),
+            Infolists\Components\Section::make('Participants')
+                ->visible(fn (Appointment $r) => $r->participants()->exists())
+                ->schema([
+                    Infolists\Components\RepeatableEntry::make('participants')
+                        ->columns(4)
+                        ->schema([
+                            Infolists\Components\TextEntry::make('name'),
+                            Infolists\Components\TextEntry::make('email'),
+                            Infolists\Components\TextEntry::make('role'),
+                            Infolists\Components\TextEntry::make('status')->badge(),
+                        ]),
+                ]),
+            Infolists\Components\Section::make('Client note')
+                ->visible(fn (Appointment $r) => filled($r->client_note))
+                ->schema([Infolists\Components\TextEntry::make('client_note')->hiddenLabel()]),
         ]);
     }
 
@@ -68,82 +102,67 @@ class AppointmentResource extends Resource
     {
         return $table
             ->defaultSort('scheduled_at', 'desc')
-            ->modifyQueryUsing(fn ($q) => $q->with(['client', 'professional', 'professionalProfile.category', 'callSession']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['client', 'professional', 'professionalProfile.category', 'callSession']))
             ->columns([
                 Tables\Columns\TextColumn::make('id')->label('#')->sortable(),
-                Tables\Columns\TextColumn::make('scheduled_at')
-                    ->label('When')
-                    ->dateTime('M j, Y · g:i A')
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('client.name')
-                    ->label('Client')
-                    ->searchable()
-                    ->placeholder('—'),
-                Tables\Columns\TextColumn::make('professional.name')
-                    ->label('Counselor')
-                    ->searchable()
-                    ->placeholder('—'),
-                Tables\Columns\TextColumn::make('professionalProfile.category.name')
-                    ->label('Pillar')
-                    ->badge()
-                    ->placeholder('—'),
-                Tables\Columns\TextColumn::make('session_type')
-                    ->label('Type')
-                    ->badge()
-                    ->formatStateUsing(fn (?string $state) => $state === 'video' ? 'Video' : ($state ?? '—')),
-                Tables\Columns\TextColumn::make('duration_minutes')
-                    ->label('Mins')
-                    ->alignRight(),
-                Tables\Columns\TextColumn::make('status')
-                    ->badge()
-                    ->color(fn (string $state) => match ($state) {
-                        'confirmed', 'in_progress' => 'success',
-                        'pending' => 'warning',
-                        'completed' => 'info',
-                        'cancelled', 'no_show' => 'danger',
-                        default => 'gray',
-                    }),
-                Tables\Columns\TextColumn::make('price_cents')
-                    ->label('Price')
-                    ->alignRight()
-                    ->formatStateUsing(fn ($state, Appointment $record) =>
-                        ((int) $state) <= 0
-                            ? 'Free'
-                            : number_format(((int) $state) / 100, 2).' '.($record->currency ?? 'USD')
-                    ),
-                Tables\Columns\IconColumn::make('call_session_present')
-                    ->label('Video')
-                    ->getStateUsing(fn (Appointment $record) => $record->callSession !== null)
-                    ->boolean()
-                    ->trueIcon('heroicon-o-video-camera')
-                    ->falseIcon('heroicon-o-minus'),
+                Tables\Columns\TextColumn::make('scheduled_at')->label('When')->dateTime('M j, Y · g:i A')->sortable(),
+                Tables\Columns\TextColumn::make('client.name')->label('Client')->searchable()->placeholder('—'),
+                Tables\Columns\TextColumn::make('professional.name')->label('Professional')->searchable()->placeholder('—'),
+                Tables\Columns\TextColumn::make('professionalProfile.category.name')->label('Pillar')->badge()->placeholder('—'),
+                Tables\Columns\TextColumn::make('care_format')->label('Format')
+                    ->formatStateUsing(fn ($state) => self::FORMATS[$state] ?? 'Individual')->toggleable(),
+                Tables\Columns\TextColumn::make('status')->badge()
+                    ->formatStateUsing(fn ($state) => self::STATUSES[$state] ?? $state)->color(fn ($state) => self::statusColor($state)),
+                Tables\Columns\TextColumn::make('price_cents')->label('Price')->alignRight()
+                    ->formatStateUsing(fn ($state, Appointment $r) => (int) $state <= 0 ? 'Free' : Money::format($state, $r->currency)),
             ])
             ->filters([
-                Tables\Filters\SelectFilter::make('status')
-                    ->options([
-                        'pending' => 'Pending',
-                        'confirmed' => 'Confirmed',
-                        'in_progress' => 'In progress',
-                        'completed' => 'Completed',
-                        'cancelled' => 'Cancelled',
-                    ]),
-                Tables\Filters\SelectFilter::make('session_type')
-                    ->options([
-                        'video' => 'Video',
-                        'chat' => 'Chat',
-                        'in_person' => 'In person',
-                    ]),
+                Tables\Filters\SelectFilter::make('status')->options(self::STATUSES)->multiple(),
+                Tables\Filters\SelectFilter::make('care_format')->label('Format')->options(self::FORMATS),
+                Tables\Filters\SelectFilter::make('pillar')
+                    ->relationship('professionalProfile.category', 'name'),
+                Tables\Filters\Filter::make('upcoming')->label('Upcoming only')->toggle()
+                    ->query(fn (Builder $query) => $query->where('scheduled_at', '>=', now())),
             ])
             ->actions([
                 Tables\Actions\ViewAction::make(),
+                self::cancelAction(Tables\Actions\Action::class),
             ]);
+    }
+
+    /** @param  class-string  $action */
+    public static function cancelAction(string $action)
+    {
+        return $action::make('cancel')
+            ->label('Cancel & refund')
+            ->icon('heroicon-o-x-circle')
+            ->color('danger')
+            ->visible(fn (Appointment $r) => in_array($r->status, ['pending', 'confirmed', 'rescheduled', 'in_progress'], true))
+            ->modalDescription(fn (Appointment $r) => 'The client gets '
+                .Money::format(max(0, $r->price_cents - $r->refunded_cents), $r->currency)
+                .' back in their wallet. Both people are told why.')
+            ->form([Forms\Components\Textarea::make('reason')->label('Reason (sent to both people)')->required()->maxLength(500)])
+            ->action(fn (Appointment $record, array $data) => Money::attempt(
+                fn () => app(AdminOperations::class)->cancelBooking($record, $data['reason']),
+                'Booking cancelled and refunded'));
+    }
+
+    public static function statusColor(?string $state): string
+    {
+        return match ($state) {
+            'confirmed', 'in_progress' => 'success',
+            'pending', 'rescheduled'   => 'warning',
+            'completed'                => 'info',
+            'cancelled', 'no_show'     => 'danger',
+            default                    => 'gray',
+        };
     }
 
     public static function getPages(): array
     {
         return [
             'index' => Pages\ListAppointments::route('/'),
-            'view' => Pages\ViewAppointment::route('/{record}'),
+            'view'  => Pages\ViewAppointment::route('/{record}'),
         ];
     }
 }

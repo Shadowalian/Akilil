@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\StaffAccess;
 use App\Filament\Resources\CrisisFlagResource\Pages;
 use App\Models\CrisisFlag;
 use Filament\Forms;
@@ -23,12 +24,18 @@ use Illuminate\Support\Facades\Auth;
  */
 class CrisisFlagResource extends Resource
 {
+    use StaffAccess;
+
+    protected static ?string $modelLabel = 'crisis alert';
+    protected static ?string $pluralModelLabel = 'crisis alerts';
+
+    protected static array $staffRoles = ['admin', 'support'];
+
     protected static ?string $model = CrisisFlag::class;
     protected static ?string $navigationIcon = 'heroicon-o-exclamation-triangle';
     protected static ?string $navigationGroup = 'Safety';
-    protected static ?string $navigationLabel = 'Crisis flags';
-    protected static ?int $navigationSort = 40;
-    protected static ?string $modelLabel = 'Crisis flag';
+    protected static ?string $navigationLabel = 'Crisis alerts';
+    protected static ?int $navigationSort = 1;
 
     public static function getNavigationBadge(): ?string
     {

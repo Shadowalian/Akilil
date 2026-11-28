@@ -28,11 +28,14 @@ fi
 
 php artisan config:clear || true
 php artisan migrate --force
+# Reference data (pillars, roles, gifts, languages) is safe everywhere. The
+# demo accounts below are for QA servers only and never run in production.
 php artisan db:seed --force || true
 php artisan storage:link || true
 php artisan filament:assets || true
 
-# Ensure demo client + professional exist (shared credentials for QA)
+# Demo client + professional with shared credentials, for QA servers only.
+if [ "${AKILIL_SEED_DEMO:-0}" = "1" ] && [ "${APP_ENV:-production}" != "production" ]; then
 php -r "
 require 'vendor/autoload.php';
 \$app = require 'bootstrap/app.php';
@@ -87,5 +90,10 @@ if (!\$hasUpcoming) {
 }
 echo \"demo pro {\$pro->id} profile {\$profile->id}\n\";
 " || true
+fi
+
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
 
 exec docker-php-entrypoint "$@"

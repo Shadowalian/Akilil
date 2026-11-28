@@ -93,6 +93,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return Column(
       children: [
         header,
+        const PlatformNoticeBanner(padding: EdgeInsets.fromLTRB(FriendLayout.horizontal, 12, FriendLayout.horizontal, 0)),
         Expanded(
           child: async.when(
             loading: () => const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
