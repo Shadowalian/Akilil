@@ -71,6 +71,9 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   TimeOfDay _end = const TimeOfDay(hour: 10, minute: 50);
   _SessionMode _mode = _SessionMode.video;
   String? _selectedSlotUtc;
+
+  /// What the client wants the professional to know before the session.
+  final _note = TextEditingController();
   bool _busy = false;
 
   _ProSummary? _pro;
@@ -81,6 +84,12 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
   List<Map<String, dynamic>> _daySlots = const [];
   bool _slotsLoading = false;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -243,6 +252,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         'session_type': _sessionType,
         'user_timezone': _eatTz,
         ..._care.toPayload(),
+        if (_note.text.trim().isNotEmpty) 'client_note': _note.text.trim(),
       });
       if (!mounted) return;
       await _showConfirmation(pro: pro);
@@ -282,6 +292,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (ctx) {
         final theme = Theme.of(ctx);
@@ -423,6 +434,20 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       )
                     else
                       _TimeChips(slots: _daySlots, selectedUtc: _selectedSlotUtc, onSelectSlot: _applySlot),
+                    const SizedBox(height: FriendLayout.sectionGap),
+                    FriendSectionLabel(tr('Anything they should know?')),
+                    TextField(
+                      controller: _note,
+                      minLines: 2,
+                      maxLines: 5,
+                      maxLength: 1000,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        hintText: tr('What you would like help with, or what is on your mind. Optional.'),
+                        helperText: tr('Only this professional sees it. It is added to your record with them.'),
+                        helperMaxLines: 2,
+                      ),
+                    ),
                     const SizedBox(height: FriendLayout.sectionGap),
                     FriendSectionLabel(s.sessionSummary),
                     _SummaryBlock(

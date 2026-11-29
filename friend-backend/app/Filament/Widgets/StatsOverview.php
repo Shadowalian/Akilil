@@ -18,6 +18,11 @@ class StatsOverview extends BaseWidget
 {
     protected static ?int $sort = 1;
 
+    public static function canView(): bool
+    {
+        return auth()->user()?->hasRole('admin') ?? false;
+    }
+
     protected function getStats(): array
     {
         $now = Carbon::now();
@@ -36,9 +41,12 @@ class StatsOverview extends BaseWidget
         $liveRooms = CallSession::where('status', 'active')->count();
         $apptLast30 = Appointment::where('created_at', '>=', $thirtyAgo)->count();
         $revenueCents30 = (int) Transaction::whereIn('status', ['succeeded'])
-            ->whereIn('type', ['payment', 'subscription'])
+            ->whereIn('type', ['payment', 'subscription', 'gift'])
             ->where('created_at', '>=', $thirtyAgo)
             ->sum('amount_cents');
+        $feesCents30 = (int) \App\Models\Earning::where('status', 'available')
+            ->where('created_at', '>=', $thirtyAgo)
+            ->sum('fee_cents');
         $topupsCents30 = (int) Transaction::where('status', 'succeeded')
             ->where('type', 'topup')
             ->where('created_at', '>=', $thirtyAgo)
@@ -49,7 +57,7 @@ class StatsOverview extends BaseWidget
                 ->description('+'.number_format($usersNew).' last 30d')
                 ->descriptionIcon('heroicon-m-arrow-trending-up')
                 ->color('success'),
-            Stat::make('Live counselors', number_format($prosApproved))
+            Stat::make('Professionals taking clients', number_format($prosApproved))
                 ->description(number_format($prosPending).' pending review')
                 ->descriptionIcon('heroicon-m-user-circle')
                 ->color($prosPending > 0 ? 'warning' : 'success'),
@@ -61,8 +69,8 @@ class StatsOverview extends BaseWidget
                 ->description(number_format($apptInProgress).' sessions in progress')
                 ->descriptionIcon('heroicon-m-video-camera')
                 ->color($liveRooms > 0 ? 'warning' : 'success'),
-            Stat::make('Session revenue (30d)', '$'.number_format($revenueCents30 / 100, 2))
-                ->description('Wallet top-ups: $'.number_format($topupsCents30 / 100, 2))
+            Stat::make('Akilil fees (30d)', \App\Filament\Support\Money::format($feesCents30))
+                ->description('From '.\App\Filament\Support\Money::format($revenueCents30).' paid · top-ups '.\App\Filament\Support\Money::format($topupsCents30))
                 ->color('success'),
         ];
     }

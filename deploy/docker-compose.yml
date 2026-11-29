@@ -45,6 +45,22 @@ services:
     depends_on:
       - app
 
+  # Runs routes/console.php: vent purge every 5 min, daily token prune.
+  scheduler:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DB_HOST: mysql
+    command: ["php", "artisan", "schedule:work"]
+    volumes:
+      - ../friend-backend:/var/www/html
+    depends_on:
+      - app
+
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped

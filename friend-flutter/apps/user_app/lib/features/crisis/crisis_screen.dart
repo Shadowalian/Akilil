@@ -88,7 +88,7 @@ class CrisisScreen extends ConsumerWidget {
                 icon: Icons.person_search_outlined,
                 title: tr('Find someone to talk to'),
                 subtitle: tr('See who has open times today'),
-                onTap: () => context.go(AppRoutes.home),
+                onTap: () => context.push(AppRoutes.home),
               ),
               if (person != null)
                 FriendMenuTile(

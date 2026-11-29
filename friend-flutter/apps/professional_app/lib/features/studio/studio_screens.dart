@@ -395,6 +395,7 @@ Future<int?> pickPublishedRecipe(BuildContext context, WidgetRef ref) async {
   }
   return showModalBottomSheet<int>(
     context: context,
+    useRootNavigator: true,
     builder: (sheet) => SafeArea(
       child: ListView(
         shrinkWrap: true,
@@ -707,6 +708,13 @@ class _CareSettingsScreenState extends ConsumerState<CareSettingsScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  /// Akilil sets the most anyone can charge; say so before saving fails.
+  String? _capText(int? capCents) {
+    if (capCents == null) return null;
+    final cap = (capCents / 100).toStringAsFixed(0);
+    return trx('Up to $cap $_currency', 'እስከ $cap $_currency');
+  }
+
   int? _cents(String text) {
     final v = double.tryParse(text.trim());
     return v == null ? null : (v * 100).round();
@@ -780,7 +788,10 @@ class _CareSettingsScreenState extends ConsumerState<CareSettingsScreen> {
           TextField(
             controller: _rate,
             keyboardType: TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: trx('Price per session ($_currency)', 'የአንድ ቆይታ ዋጋ ($_currency)')),
+            decoration: InputDecoration(
+              labelText: trx('Price per session ($_currency)', 'የአንድ ቆይታ ዋጋ ($_currency)'),
+              helperText: _capText(ref.watch(platformStatusProvider).valueOrNull?.maxSessionCents),
+            ),
           ),
           SizedBox(height: 20),
           Text(tr('Session formats'), style: theme.textTheme.titleMedium),

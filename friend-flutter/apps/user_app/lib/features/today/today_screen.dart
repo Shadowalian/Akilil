@@ -100,6 +100,7 @@ class TodayScreen extends ConsumerWidget {
         ref.invalidate(_nextAppointmentProvider);
         ref.invalidate(_moodStreakProvider);
         ref.invalidate(_pillarCountsProvider);
+        ref.invalidate(platformStatusProvider);
       },
       body: ListView(
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
@@ -131,10 +132,11 @@ class TodayScreen extends ConsumerWidget {
               FriendIconChip(
                 icon: Icons.notifications_none_rounded,
                 tooltip: s.notifications,
-                onPressed: () => context.go(AppRoutes.notifications),
+                onPressed: () => context.push(AppRoutes.notifications),
               ),
             ],
           ),
+          const PlatformNoticeBanner(padding: EdgeInsets.only(top: 20)),
           const SizedBox(height: 28),
           _NextSessionHero(nextAppt: nextAppt),
           const SizedBox(height: FriendLayout.sectionGap),
@@ -154,35 +156,35 @@ class TodayScreen extends ConsumerWidget {
                 color: FriendColors.live,
                 title: tr('Live'),
                 subtitle: tr('Reflections & cook-alongs'),
-                onTap: () => context.go(AppRoutes.live),
+                onTap: () => context.push(AppRoutes.live),
               ),
               _QuickCard(
                 icon: Icons.groups_2_outlined,
                 color: FriendColors.pillarSpiritual,
                 title: tr('Group therapy'),
                 subtitle: tr('Join open listening circles'),
-                onTap: () => context.go(AppRoutes.groups),
+                onTap: () => context.push(AppRoutes.groups),
               ),
               _QuickCard(
                 icon: Icons.family_restroom_rounded,
                 color: FriendColors.orange,
                 title: tr('Family'),
                 subtitle: tr('Book for your child'),
-                onTap: () => context.go(AppRoutes.family),
+                onTap: () => context.push(AppRoutes.family),
               ),
               _QuickCard(
                 icon: Icons.edit_note_rounded,
                 color: FriendColors.green,
                 title: tr('Worksheets'),
                 subtitle: tr('Thought records and calming exercises'),
-                onTap: () => context.go(AppRoutes.worksheets),
+                onTap: () => context.push(AppRoutes.worksheets),
               ),
             ],
           ),
           const SizedBox(height: FriendLayout.sectionGap),
           _ExploreSupportSection(counts: pillarCounts),
           const SizedBox(height: 24),
-          _CrisisRow(onTap: () => context.go(AppRoutes.crisis)),
+          _CrisisRow(onTap: () => context.push(AppRoutes.crisis)),
         ],
       ),
     );
@@ -225,7 +227,7 @@ class _MoodCheckInSection extends ConsumerWidget {
                   child: _MoodPill(
                     moodIndex: i,
                     label: s.moodLabel(i),
-                    onTap: () => context.go(AppRoutes.moodLog),
+                    onTap: () => context.push(AppRoutes.moodLog),
                   ),
                 ),
             ],
@@ -297,7 +299,7 @@ class _ExploreSupportSection extends ConsumerWidget {
         FriendSectionLabel(
           s.exploreSupport,
           action: s.seeAll,
-          onAction: () => context.go(AppRoutes.home),
+          onAction: () => context.push(AppRoutes.home),
         ),
         FriendListGroup(
           dividerIndent: 72,
@@ -309,7 +311,7 @@ class _ExploreSupportSection extends ConsumerWidget {
                 subtitle: (map[slug] ?? 0) > 0 ? s.professionalsAvailable(map[slug]!) : null,
                 onTap: () {
                   ref.read(discoverPillarProvider.notifier).state = slug;
-                  context.go(AppRoutes.home);
+                  context.push(AppRoutes.home);
                 },
               ),
           ],
@@ -446,7 +448,7 @@ class _NextSessionHero extends ConsumerWidget {
                             backgroundColor: Colors.transparent,
                             side: BorderSide(color: Colors.white.withValues(alpha: 0.6)),
                           ),
-                          onPressed: () => context.go(AppRoutes.appts),
+                          onPressed: () => context.push(AppRoutes.appts),
                           child: Text(tr('Manage')),
                         ),
                       ),
@@ -458,7 +460,7 @@ class _NextSessionHero extends ConsumerWidget {
                             foregroundColor: FriendColors.aquaDeep,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                           ),
-                          onPressed: () => context.go(
+                          onPressed: () => context.push(
                             canJoin ? '${AppRoutes.appts}/${appt['id']}/room' : '${AppRoutes.appts}/${appt['id']}/setup',
                           ),
                           child: Row(
@@ -498,7 +500,7 @@ class _NoSessionPanel extends ConsumerWidget {
           const SizedBox(height: 6),
           Text(s.findListenerPrompt, style: theme.textTheme.bodyMedium?.copyWith(color: FriendColors.textSecondary)),
           const SizedBox(height: 18),
-          FriendGlowButton(label: s.findAListener, onPressed: () => context.go(AppRoutes.home)),
+          FriendGlowButton(label: s.findAListener, onPressed: () => context.push(AppRoutes.home)),
         ],
       ),
     );

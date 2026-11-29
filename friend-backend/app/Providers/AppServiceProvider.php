@@ -25,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
     {
         \Illuminate\Http\Resources\Json\JsonResource::withoutWrapping();
 
+        // Fees, age limits and switches the admin team changed at runtime.
+        \App\Models\PlatformSetting::applyToConfig();
+
         // Generated links (password reset, storage URLs) must be https behind
         // the TLS-terminating proxy.
         if ($this->app->environment('production')) {

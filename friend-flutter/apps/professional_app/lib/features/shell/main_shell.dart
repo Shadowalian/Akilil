@@ -37,7 +37,8 @@ class MainShell extends StatelessWidget {
         location.startsWith('/care-settings') ||
         location.contains('/host') ||
         location.contains('/notes') ||
-        location.contains('/room');
+        location.contains('/room') ||
+        RegExp(r'^/messages/\d').hasMatch(location);
     return Material(
       color: FriendColors.background,
       child: Column(

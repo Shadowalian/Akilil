@@ -1,8 +1,9 @@
 import 'package:friend_user/l10n/tr.dart';
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:core/core.dart';
 
@@ -25,11 +26,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   List<Map<String, dynamic>> _messages = [];
   int? _lastId;
   bool _sending = false;
+  Timer? _poll;
 
   @override
   void initState() {
     super.initState();
     _refresh();
+    // New replies show up while the thread is open.
+    _poll = Timer.periodic(const Duration(seconds: 5), (_) => _refresh().catchError((_) {}));
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _input.dispose();
+    _scroll.dispose();
+    super.dispose();
   }
 
   Future<void> _refresh() async {
@@ -39,7 +51,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       queryParameters: _lastId == null ? null : {'since_id': _lastId},
     );
     final list = ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
-    if (list.isNotEmpty) {
+    if (list.isNotEmpty && mounted) {
       setState(() {
         _messages = [..._messages, ...list];
         _lastId = list.last['id'] as int? ?? _lastId;
@@ -91,16 +103,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             padding: const EdgeInsets.fromLTRB(8, 8, 24, 0),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: IconButton(
-                icon: const Icon(Icons.arrow_back_rounded, size: 24),
-                onPressed: () => context.pop(),
-              ),
+              child: const FriendBackButton(),
             ),
           ),
           FriendPageHeader(
             eyebrow: tr('Messages'),
             title: tr('Conversation'),
-            subtitle: tr('Private chat with your listener.'),
+            subtitle: tr('Private, between the two of you.'),
           ),
           Expanded(
             child: RefreshIndicator(

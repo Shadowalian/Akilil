@@ -62,6 +62,9 @@ class _AppLockWrapper extends ConsumerStatefulWidget {
 
 class _AppLockWrapperState extends ConsumerState<_AppLockWrapper>
     with WidgetsBindingObserver {
+  static final _inCall = RegExp(r'^/(sessions/\d+/host|live/\d+/host|groups/meetings/\d+/host)');
+
+
   @override
   void initState() {
     super.initState();
@@ -79,9 +82,17 @@ class _AppLockWrapperState extends ConsumerState<_AppLockWrapper>
     final isLoggedIn = ref.read(authControllerProvider).isAuthenticated == true;
     if (!isLoggedIn) return;
 
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      ref.read(appLockProvider.notifier).lock();
+    final lock = ref.read(appLockProvider.notifier);
+    // Hosting a session or a live stream is not leaving Akilil.
+    final location = ref.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
+    if (_inCall.hasMatch(location)) {
+      lock.cancelPending();
+      return;
+    }
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      lock.backgrounded();
+    } else if (state == AppLifecycleState.resumed) {
+      lock.resumed();
     }
   }
 

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\StaffAccess;
 use App\Filament\Resources\CallSessionResource\Pages;
 use App\Models\CallSession;
 use Filament\Forms;
@@ -15,6 +16,13 @@ use Filament\Tables\Table;
  */
 class CallSessionResource extends Resource
 {
+    use StaffAccess;
+
+    protected static ?string $modelLabel = 'video session';
+    protected static ?string $pluralModelLabel = 'video sessions';
+
+    protected static array $staffRoles = ['admin', 'support'];
+
     protected static ?string $model = CallSession::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-video-camera';
@@ -23,9 +31,7 @@ class CallSessionResource extends Resource
 
     protected static ?string $navigationLabel = 'Video sessions';
 
-    protected static ?string $modelLabel = 'Video session';
 
-    protected static ?string $pluralModelLabel = 'Video sessions';
 
     protected static ?int $navigationSort = 2;
 
@@ -65,7 +71,7 @@ class CallSessionResource extends Resource
     {
         return $table
             ->defaultSort('started_at', 'desc')
-            ->modifyQueryUsing(fn ($q) => $q->with(['appointment.client', 'appointment.professional']))
+            ->modifyQueryUsing(fn ($query) => $query->with(['appointment.client', 'appointment.professional']))
             ->columns([
                 Tables\Columns\TextColumn::make('started_at')
                     ->label('Started')
@@ -90,7 +96,7 @@ class CallSessionResource extends Resource
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('provider')
                     ->badge()
-                    ->formatStateUsing(fn (?string $s) => $s ?: 'jitsi'),
+                    ->formatStateUsing(fn (?string $state) => $state ?: 'jitsi'),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
                     ->color(fn (?string $state) => match ($state) {
@@ -100,7 +106,7 @@ class CallSessionResource extends Resource
                     }),
                 Tables\Columns\TextColumn::make('duration_seconds')
                     ->label('Duration')
-                    ->formatStateUsing(fn ($s) => $s ? gmdate('H:i:s', (int) $s) : '—')
+                    ->formatStateUsing(fn ($state) => $state ? gmdate('H:i:s', (int) $state) : '—')
                     ->alignRight(),
                 Tables\Columns\IconColumn::make('recording_url')
                     ->label('Rec')
@@ -118,7 +124,7 @@ class CallSessionResource extends Resource
                         Forms\Components\DatePicker::make('from'),
                         Forms\Components\DatePicker::make('to'),
                     ])
-                    ->query(fn ($q, array $data) => $q
+                    ->query(fn ($query, array $data) => $query
                         ->when($data['from'] ?? null, fn ($q, $d) => $q->whereDate('started_at', '>=', $d))
                         ->when($data['to'] ?? null, fn ($q, $d) => $q->whereDate('started_at', '<=', $d))
                     ),

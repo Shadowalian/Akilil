@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../groups/open_groups_strip.dart';
+
 import 'package:core/core.dart';
 
 import '../../l10n/app_locale.dart';
@@ -41,8 +43,11 @@ class _FilterState {
   final int? maxPriceCents;
   final bool badgeOnly;
 
+  bool get isActive => (language?.isNotEmpty ?? false) || maxPriceCents != null || badgeOnly;
+
   Map<String, dynamic> toQuery(String category) => {
         'category': category,
+        'per_page': 50,
         if (language != null && language!.isNotEmpty) 'language': language,
         if (maxPriceCents != null) 'max_price_cents': maxPriceCents,
         if (badgeOnly) 'badge_only': 1,
@@ -70,16 +75,30 @@ final _prosFutureProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
   final filters = ref.watch(_filterProvider);
   final pillar = ref.watch(discoverPillarProvider);
+  final search = ref.watch(_searchProvider).trim();
   final dio = ref.read(dioProvider);
-  final res = await dio.get<Map<String, dynamic>>(
-    '/professionals',
-    queryParameters: filters.toQuery(pillar),
-  );
+
+  // Wait for typing to pause, so each keystroke is not a request.
+  var cancelled = false;
+  ref.onDispose(() => cancelled = true);
+  if (search.isNotEmpty) {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (cancelled) return const {};
+  }
+
+  final query = filters.toQuery(pillar);
+  if (search.isNotEmpty) {
+    // A name is searched across every pillar: you want that person.
+    query
+      ..remove('category')
+      ..['q'] = search;
+  }
+  final res = await dio.get<Map<String, dynamic>>('/professionals', queryParameters: query);
   return res.data ?? const {};
 });
 
-/// Free-text search within the current pillar.
-final _searchProvider = StateProvider.autoDispose<String>((ref) => '');
+/// Free-text search: a name, a specialty, a word from the bio.
+final _searchProvider = StateProvider<String>((ref) => '');
 
 /// Explore: switch between the three pillars, search, narrow with chips,
 /// and browse the people who fit.
@@ -111,6 +130,8 @@ class DiscoveryScreen extends ConsumerWidget {
               FriendIconChip(
                 icon: Icons.tune_rounded,
                 tooltip: s.adjustFilters,
+                // Filled while filters narrow the list, so it is never a mystery.
+                filled: ref.watch(_filterProvider).isActive,
                 onPressed: () => _showFilters(context, ref),
               ),
             ],
@@ -156,6 +177,13 @@ class DiscoveryScreen extends ConsumerWidget {
             child: _LiveNowCard(category: category),
           ),
         ),
+      SliverToBoxAdapter(
+        child: OpenGroupsStrip(
+          category: category,
+          title: trx('Open groups', 'ክፍት ቡድኖች'),
+          padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 20, FriendLayout.horizontal, 0),
+        ),
+      ),
     ];
 
     Widget body(List<Widget> rest) => RefreshIndicator(
@@ -190,10 +218,9 @@ class DiscoveryScreen extends ConsumerWidget {
         ]),
         data: (data) {
           final raw = (data['data'] as List? ?? const []).cast<Map<String, dynamic>>();
-          var filtered = _applyChipFilter(raw, category, chip, s);
-          if (query.isNotEmpty) {
-            filtered = filtered.where((p) => _proSearchBlob(p).contains(query)).toList();
-          }
+          // The server already searched (name, bio, specialty) across every
+          // pillar; the pillar's chips only narrow the plain browse.
+          final filtered = query.isNotEmpty ? raw : _applyChipFilter(raw, category, chip, s);
           return body([
             SliverToBoxAdapter(
               child: Padding(
@@ -201,7 +228,12 @@ class DiscoveryScreen extends ConsumerWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Expanded(child: Text(s.prosSectionTitle(category), style: theme.textTheme.titleMedium)),
+                    Expanded(
+                      child: Text(
+                        query.isNotEmpty ? trx('Results for "$query"', 'ለ"$query" የተገኙ') : s.prosSectionTitle(category),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
                     if (filtered.isNotEmpty)
                       Text(s.sortedByMatch, style: theme.textTheme.labelSmall),
                   ],
@@ -267,10 +299,15 @@ class DiscoveryScreen extends ConsumerWidget {
   }
 
   void _showFilters(BuildContext context, WidgetRef ref) {
+    // Above the tab bar, and scrollable, so "Show results" is always reachable.
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => const _FilterSheet(),
+      useRootNavigator: true,
+      builder: (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
+        child: const SingleChildScrollView(child: _FilterSheet()),
+      ),
     );
   }
 }
@@ -449,7 +486,7 @@ class _ProListRow extends ConsumerWidget {
     ].join(' · ');
 
     return CandyCard(
-      onTap: () => context.go('/pros/$id'),
+      onTap: () => context.push('/pros/$id'),
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -537,14 +574,16 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     final langs = [
       ('en', tr('English')),
       ('am', tr('Amharic')),
-      ('om', 'Oromo'),
-      ('sw', 'Swahili'),
+      ('om', tr('Afaan Oromo')),
+      ('ti', tr('Tigrinya')),
     ];
-    const prices = [
-      (null, 'Any'),
-      (2500, '250 ETB'),
-      (5000, '500 ETB'),
-      (10000, '1000 ETB'),
+    // Amounts are in cents: 50000 is 500 ETB.
+    final prices = [
+      (null, tr('Any')),
+      (50000, trx('Up to 500 ETB', 'እስከ 500 ብር')),
+      (100000, trx('Up to 1,000 ETB', 'እስከ 1,000 ብር')),
+      (150000, trx('Up to 1,500 ETB', 'እስከ 1,500 ብር')),
+      (200000, trx('Up to 2,000 ETB', 'እስከ 2,000 ብር')),
     ];
     final s = ref.watch(stringsProvider);
 
@@ -560,17 +599,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 18),
-                decoration: BoxDecoration(
-                  color: FriendColors.border,
-                  borderRadius: BorderRadius.circular(FriendRadii.pill),
-                ),
-              ),
-            ),
+            // The sheet theme already draws the drag handle.
             Text(
               s.filters,
               style: _geist(
@@ -703,10 +732,19 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
               ),
             ),
             const SizedBox(height: 20),
-            FriendGlowButton(
-              label: s.filters,
+            Row(
+              children: [
+                TextButton(
+                  onPressed: () {
+                    ref.read(_filterProvider.notifier).state = const _FilterState();
+                    Navigator.of(context).pop();
+                  },
+                  child: Text(tr('Clear')),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: FriendGlowButton(
+              label: tr('Show results'),
               expanded: true,
-              showArrow: true,
               onPressed: () {
                 ref.read(discoverPillarProvider.notifier).state = _category;
                 ref.read(_filterProvider.notifier).state = _FilterState(
@@ -716,6 +754,8 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 );
                 Navigator.of(context).pop();
               },
+            )),
+              ],
             ),
           ],
         ),

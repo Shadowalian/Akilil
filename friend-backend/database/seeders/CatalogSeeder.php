@@ -18,6 +18,30 @@ class CatalogSeeder extends Seeder
 {
     public function run(): void
     {
+        // Starter circles, so the community is never an empty room. Owned by
+        // the first admin; skipped until one exists. Admins add more in the panel.
+        $owner = \Spatie\Permission\Models\Role::where('name', 'admin')->exists()
+            ? \App\Models\User::role('admin')->orderBy('id')->first()
+            : null;
+        if ($owner) {
+            foreach ([
+                ['anxiety-stress', 'Anxiety & stress', 'Racing thoughts, tight chest, long nights. Talk it through with people who get it.'],
+                ['grief-loss', 'Grief & loss', 'For anyone missing someone. Share memories, or just sit with others.'],
+                ['faith-meaning', 'Faith & meaning', 'Hope, doubt and prayer, from every faith and none.'],
+                ['parents-families', 'Parents & families', 'Raising children, caring for parents, holding a home together.'],
+                ['cooking-together', 'Cooking together', 'Share what you made after a session, swap tips and substitutes.'],
+            ] as [$slug, $name, $about]) {
+                \App\Models\CommunityChannel::firstOrCreate(['slug' => $slug], [
+                    'name' => $name, 'description' => $about, 'channel_type' => 'support_circle', 'created_by' => $owner->id,
+                ]);
+            }
+        }
+
+        // Languages professionals can offer (editable later in the admin panel).
+        foreach ([['en', 'English'], ['am', 'Amharic'], ['om', 'Afaan Oromo'], ['ti', 'Tigrinya'], ['so', 'Somali']] as [$code, $name]) {
+            \App\Models\Language::firstOrCreate(['code' => $code], ['name' => $name, 'is_active' => true]);
+        }
+
         $pillars = [
             'spiritual-psychiatry' => [
                 'name' => 'Spiritual Psychiatry',

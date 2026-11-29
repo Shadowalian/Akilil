@@ -295,9 +295,25 @@ class _SymptomTrackerScreenState extends ConsumerState<SymptomTrackerScreen> {
                       if (mounted) setState(() => _teamAlerted = ok);
                     }
                     if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(tr('Saved on this phone. Check in again in two weeks to see the trend.'))),
+                    // Show the result once, then hand back a clean form for next time.
+                    await showDialog<void>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text(severityTitle),
+                        content: Text(trx(
+                          'Your score is $score. It is saved on this phone. Check in again in two weeks to see the trend.',
+                          'ውጤትዎ $score ነው። በዚህ ስልክ ላይ ተቀምጧል። ለውጡን ለማየት ከሁለት ሳምንት በኋላ እንደገና ይሙሉ።',
+                        )),
+                        actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(tr('Done')))],
+                      ),
                     );
+                    if (!mounted) return;
+                    setState(() {
+                      answers.clear();
+                      _teamAlerted = false;
+                    });
+                    final scroll = PrimaryScrollController.maybeOf(context);
+                    if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
                   },
           ),
           const SizedBox(height: 8),

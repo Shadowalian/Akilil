@@ -94,7 +94,7 @@ class ClientGroupsScreen extends ConsumerWidget {
                                     style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
                                     child: Text(tr('Open')),
                                     onPressed: () =>
-                                        context.go('/groups/${g['id']}'),
+                                        context.push('/groups/${g['id']}'),
                                   )
                                 else
                                   FilledButton(
@@ -108,7 +108,7 @@ class ClientGroupsScreen extends ConsumerWidget {
                                         );
                                         ref.invalidate(_clientGroupsProvider);
                                         if (!context.mounted) return;
-                                        context.go('/groups/${g['id']}');
+                                        context.push('/groups/${g['id']}');
                                       } on DioException catch (e) {
                                         if (!context.mounted) return;
                                         ScaffoldMessenger.of(context)
@@ -229,7 +229,7 @@ class _ClientGroupDetailScreenState
     }
     if (status == 'live') {
       return FilledButton(
-        onPressed: () => context.go('/groups/meetings/${m['id']}/join'),
+        onPressed: () => context.push('/groups/meetings/${m['id']}/join'),
         child: Text(tr('Join')),
       );
     }

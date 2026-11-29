@@ -18,6 +18,14 @@ final _journalProvider =
       .cast<Map<String, dynamic>>();
 });
 
+/// Open the editor, then reload the list so a new or edited entry (and its
+/// title) shows straight away.
+Future<void> _openEditor(BuildContext context, WidgetRef ref, String path) async {
+  await context.push(path);
+  ref.invalidate(_journalProvider);
+  ref.invalidate(_moodWeekProvider);
+}
+
 final _moodWeekProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
   final dio = ref.read(dioProvider);
@@ -62,8 +70,8 @@ class JournalListScreen extends ConsumerWidget {
         children: [
           _JournalHeader(
             title: s.journalScreenTitle,
-            onNew: () => context.go('/journal/edit'),
-            onInsights: () => context.go('/mood/analytics'),
+            onNew: () => _openEditor(context, ref, '/journal/edit'),
+            onInsights: () => context.push('/mood/analytics'),
           ),
           const SizedBox(height: 20),
           moodWeek.when(
@@ -78,7 +86,7 @@ class JournalListScreen extends ConsumerWidget {
           _PromptCard(
             label: s.tonightsPrompt,
             prompt: tonightPrompt,
-            onTap: () => context.go('/journal/edit'),
+            onTap: () => _openEditor(context, ref, '/journal/edit'),
           ),
           const SizedBox(height: 22),
           const SizedBox(height: 8),
@@ -105,7 +113,7 @@ class JournalListScreen extends ConsumerWidget {
                     title: s.journalEmptyTitle,
                     message: s.journalEmptyMessage,
                     ctaLabel: s.newJournalEntry,
-                    onCta: () => context.go('/journal/edit'),
+                    onCta: () => _openEditor(context, ref, '/journal/edit'),
                   ),
                 );
               }
@@ -115,7 +123,7 @@ class JournalListScreen extends ConsumerWidget {
                     _JournalEntryTile(
                       entry: e,
                       sharedLabel: _sharedLabel(e, s),
-                      onTap: () => context.go('/journal/${e['id']}'),
+                      onTap: () => _openEditor(context, ref, '/journal/${e['id']}'),
                     ),
                     const SizedBox(height: 10),
                   ],

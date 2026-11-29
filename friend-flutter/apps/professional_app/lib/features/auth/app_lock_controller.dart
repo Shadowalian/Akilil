@@ -4,10 +4,12 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Tracks whether the Akilil Pro app is currently locked (requires re-auth).
+/// Tracks whether the app is currently locked (requires re-auth).
 ///
-/// Locking happens automatically when the therapist leaves/backgrounds the app,
-/// protecting sensitive HIPAA client health data.
+/// The lock is opt-in (Settings → App lock). When on, Akilil locks only
+/// after it has been in the background longer than the chosen grace period,
+/// so answering a message or a permission prompt does not lock you out.
+/// It never locks during a video session or a live room.
 /// Unlock happens via biometric (Face ID / fingerprint) or password re-entry.
 class AppLockController extends StateNotifier<bool> {
   AppLockController() : super(false) {
@@ -23,12 +25,20 @@ class AppLockController extends StateNotifier<bool> {
   bool _biometricsAvailable = false;
   bool get biometricsAvailable => _biometricsAvailable;
 
-  bool _biometricEnabled = true;
+  bool _biometricEnabled = false;
   bool get biometricEnabled => _biometricEnabled;
 
-  static const _kPrefBioEnabled = 'pro_biometric_lock_enabled';
-  static const _kSecBioEmail = 'akilil_pro_bio_email';
-  static const _kSecBioPassword = 'akilil_pro_bio_password';
+  /// How long Akilil can sit in the background before it asks again.
+  Duration _lockAfter = const Duration(minutes: 5);
+  Duration get lockAfter => _lockAfter;
+  static const lockAfterChoices = [Duration.zero, Duration(minutes: 1), Duration(minutes: 5), Duration(minutes: 15)];
+
+  DateTime? _backgroundedAt;
+
+  static const _kPrefBioEnabled = 'biometric_lock_enabled_v2';
+  static const _kPrefLockAfter = 'app_lock_after_seconds';
+  static const _kSecBioEmail = 'akilil_bio_email';
+  static const _kSecBioPassword = 'akilil_bio_password';
 
   Future<void> _init() async {
     try {
@@ -41,9 +51,10 @@ class AppLockController extends StateNotifier<bool> {
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      _biometricEnabled = prefs.getBool(_kPrefBioEnabled) ?? true;
+      _biometricEnabled = prefs.getBool(_kPrefBioEnabled) ?? false;
+      _lockAfter = Duration(seconds: prefs.getInt(_kPrefLockAfter) ?? 300);
     } catch (_) {
-      _biometricEnabled = true;
+      _biometricEnabled = false;
     }
 
     _initialized = true;
@@ -55,10 +66,29 @@ class AppLockController extends StateNotifier<bool> {
     }
   }
 
-  /// Called when app goes to background — locks the clinical session immediately.
-  void lock() {
-    if (state) return;
-    state = true;
+  /// The app went to the background: start the grace period.
+  void backgrounded() {
+    _backgroundedAt ??= DateTime.now();
+  }
+
+  /// The app came back. Lock only if the lock is on and the grace period
+  /// has passed.
+  void resumed() {
+    final since = _backgroundedAt;
+    _backgroundedAt = null;
+    if (since == null || state || !_biometricEnabled) return;
+    if (DateTime.now().difference(since) >= _lockAfter) state = true;
+  }
+
+  /// Forget a pending background timer (a call or live room started).
+  void cancelPending() => _backgroundedAt = null;
+
+  Future<void> setLockAfter(Duration value) async {
+    _lockAfter = value;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_kPrefLockAfter, value.inSeconds);
+    } catch (_) {}
   }
 
   /// Attempt biometric unlock. Returns true if successful.
@@ -67,9 +97,9 @@ class AppLockController extends StateNotifier<bool> {
     if (!_biometricsAvailable || !_biometricEnabled) return false;
     try {
       final authenticated = await _auth.authenticate(
-        localizedReason: tr('Scan face or fingerprint to unlock Akilil Pro clinical workspace'),
+        localizedReason: tr('Scan face or fingerprint to unlock Akilil'),
         options: const AuthenticationOptions(
-          biometricOnly: false,
+          biometricOnly: false, // allow device PIN fallback if biometric fails
           stickyAuth: true,
         ),
       );
@@ -82,7 +112,7 @@ class AppLockController extends StateNotifier<bool> {
     }
   }
 
-  /// Called after successful password re-entry.
+  /// Called after a successful password verification — clears the lock.
   void unlockWithPassword() => state = false;
 
   /// Toggle biometric lock preference.
@@ -94,7 +124,7 @@ class AppLockController extends StateNotifier<bool> {
     } catch (_) {}
   }
 
-  /// Store credentials securely for 1-tap biometric login.
+  /// Store credentials securely for 1-tap biometric login from the login screen.
   Future<void> saveBiometricCredentials({
     required String email,
     required String password,
@@ -128,7 +158,7 @@ class AppLockController extends StateNotifier<bool> {
     return null;
   }
 
-  /// Clear saved biometric credentials.
+  /// Clear saved biometric login credentials (e.g. on manual logout if desired).
   Future<void> clearSavedBiometricCredentials() async {
     try {
       await _secure.delete(key: _kSecBioEmail);

@@ -25,6 +25,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void initState() {
     super.initState();
     _biometricLock = ref.read(appLockProvider.notifier).biometricEnabled;
+    // The saved choice loads asynchronously; show it once it is known.
+    ref.read(appLockProvider.notifier).ensureInitialized().then((_) {
+      if (mounted) setState(() => _biometricLock = ref.read(appLockProvider.notifier).biometricEnabled);
+    });
   }
 
   @override
@@ -61,7 +65,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         title: Text(tr('No one yet')),
                         subtitle: Text(tr('Find a professional who fits you')),
                         trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => context.go('/'),
+                        onTap: () => context.push('/'),
                       ),
                     ]
                   : [
@@ -138,13 +142,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             SwitchListTile(
               secondary: const Icon(Icons.fingerprint_rounded, color: FriendColors.primary),
               title: Text(tr('App lock')),
-              subtitle: Text(tr('Ask for your fingerprint or face to open Akilil')),
+              subtitle: Text(tr('Ask for your fingerprint or face when you come back to Akilil')),
               value: _biometricLock,
               onChanged: (v) {
                 setState(() => _biometricLock = v);
                 ref.read(appLockProvider.notifier).setBiometricEnabled(enabled: v);
               },
             ),
+            if (_biometricLock)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 16, 12),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(tr('Lock after'), style: Theme.of(context).textTheme.bodyMedium)),
+                    DropdownButton<int>(
+                      value: ref.read(appLockProvider.notifier).lockAfter.inSeconds,
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        for (final d in AppLockController.lockAfterChoices)
+                          DropdownMenuItem(
+                            value: d.inSeconds,
+                            child: Text(d == Duration.zero
+                                ? tr('Immediately')
+                                : trx('${d.inMinutes} min away', '${d.inMinutes} ደቂቃ ከቆዩ')),
+                          ),
+                      ],
+                      onChanged: (v) async {
+                        if (v == null) return;
+                        await ref.read(appLockProvider.notifier).setLockAfter(Duration(seconds: v));
+                        setState(() {});
+                      },
+                    ),
+                  ],
+                ),
+              ),
             divider,
             FriendMenuTile(
               icon: Icons.lock_outline_rounded,

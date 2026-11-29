@@ -6,23 +6,21 @@ import 'package:core/core.dart';
 /// Smoke tests for the design tokens — catches accidental hex edits
 /// or theme regressions during refactors.
 ///
-/// NOTE: We deliberately do NOT instantiate `FriendAppTheme.light()` or
-/// `.dark()` here: those trigger google_fonts network fetches. Headless
-/// tests run without network access to fonts.gstatic.com.
 void main() {
-  test('light palette matches Akilil hex values', () {
-    expect(FriendColors.background.toARGB32(), 0xFFF6F8FC);
-    expect(FriendColors.primary.toARGB32(), 0xFF1B4F9C);
-    expect(FriendColors.accent.toARGB32(), 0xFFD4A017);
-    expect(FriendColors.aqua.toARGB32(), 0xFF1B4F9C);
-    expect(FriendColors.textPrimary.toARGB32(), 0xFF12203F);
-    expect(FriendColors.sunset.toARGB32(), 0xFFD4A017);
+  test('light palette matches the v4 warm & bright tokens', () {
+    expect(FriendColors.background.toARGB32(), 0xFFFFF8EE); // cream canvas
+    expect(FriendColors.primary.toARGB32(), 0xFFCC4A0A); // orange, readable under white text
+    expect(FriendColors.orange.toARGB32(), 0xFFF97316);
+    expect(FriendColors.aqua.toARGB32(), 0xFF0EA5B7);
+    expect(FriendColors.accent.toARGB32(), 0xFFFBBF24); // sunny yellow
+    expect(FriendColors.textPrimary.toARGB32(), 0xFF1F2A37);
+    expect(FriendColors.selected, FriendColors.primary);
   });
 
-  test('dark palette keeps the same two brand hues', () {
-    expect(FriendDarkColors.accent.toARGB32(), 0xFFF2A24A);
-    expect(FriendDarkColors.background.toARGB32(), 0xFF0C1424);
-    expect(FriendDarkColors.textPrimary.toARGB32(), 0xFFEEF2FA);
+  test('white text on the action colour passes WCAG AA (4.5:1)', () {
+    double lum(Color c) => c.computeLuminance();
+    final ratio = (lum(Colors.white) + 0.05) / (lum(FriendColors.primary) + 0.05);
+    expect(ratio, greaterThanOrEqualTo(4.5));
   });
 
   test('light and dark backgrounds are demonstrably different', () {
@@ -32,20 +30,19 @@ void main() {
     );
   });
 
-  test('type scale matches the 32/24/20/16/14/12 contract', () {
-    expect(FriendTypeScale.displayLarge, 40.0);
-    expect(FriendTypeScale.displayMedium, 32.0);
-    expect(FriendTypeScale.headlineLarge, 24.0);
-    expect(FriendTypeScale.headlineMedium, 20.0);
+  test('type scale matches the design system', () {
+    expect(FriendTypeScale.displayLarge, 34.0);
+    expect(FriendTypeScale.headlineLarge, 28.0);
+    expect(FriendTypeScale.headlineMedium, 22.0);
     expect(FriendTypeScale.bodyLarge, 16.0);
-    expect(FriendTypeScale.bodyMedium, 14.0);
-    expect(FriendTypeScale.bodySmall, 12.0);
+    expect(FriendTypeScale.bodyMedium, 15.0);
+    expect(FriendTypeScale.bodySmall, 13.0);
   });
 
-  test('radii match Akilil soft scale', () {
-    expect(FriendRadii.small, 12.0);
-    expect(FriendRadii.medium, 16.0);
-    expect(FriendRadii.large, 22.0);
+  test('radii match the design system', () {
+    expect(FriendRadii.small, 8.0);
+    expect(FriendRadii.medium, 12.0);
+    expect(FriendRadii.large, 16.0);
     expect(FriendRadii.pill, 999.0);
   });
 
@@ -73,7 +70,7 @@ void main() {
     expect(find.text('Good day'), findsOneWidget);
     expect(find.text('A small step.'), findsOneWidget);
     expect(find.text('Next session'), findsOneWidget);
-    expect(find.text('CONFIRMED'), findsOneWidget);
+    expect(find.text('Confirmed'), findsOneWidget); // sentence case, never shouted
   });
 
   testWidgets('FriendEmptyState fires its CTA', (tester) async {

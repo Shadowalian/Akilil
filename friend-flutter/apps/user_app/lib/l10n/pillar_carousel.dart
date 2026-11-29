@@ -249,7 +249,7 @@ class ExploreRevolveCards extends ConsumerWidget {
               color: FriendColors.surface,
               borderRadius: BorderRadius.circular(FriendRadii.medium),
               child: InkWell(
-                onTap: () => context.go(item.$5),
+                onTap: () => context.push(item.$5),
                 borderRadius: BorderRadius.circular(FriendRadii.medium),
                 child: Ink(
                   decoration: BoxDecoration(

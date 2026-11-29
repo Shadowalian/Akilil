@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\StaffAccess;
 use App\Filament\Resources\CategoryResource\Pages;
 use App\Models\Category;
 use Filament\Forms;
@@ -15,17 +16,22 @@ use Filament\Tables\Table;
  */
 class CategoryResource extends Resource
 {
+    use StaffAccess;
+
+    protected static ?string $modelLabel = 'pillar';
+    protected static ?string $pluralModelLabel = 'pillars';
+
+    protected static array $staffRoles = ['admin'];
+
     protected static ?string $model = Category::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-squares-2x2';
 
-    protected static ?string $navigationGroup = 'Care';
+    protected static ?string $navigationGroup = 'Catalog';
 
     protected static ?string $navigationLabel = 'Pillars';
 
-    protected static ?string $modelLabel = 'Pillar';
 
-    protected static ?string $pluralModelLabel = 'Pillars';
 
     protected static ?int $navigationSort = 3;
 

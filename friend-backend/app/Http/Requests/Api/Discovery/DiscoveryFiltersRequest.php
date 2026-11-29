@@ -12,6 +12,8 @@ class DiscoveryFiltersRequest extends FormRequest
     {
         return [
             'category_id'        => ['nullable', 'integer', 'exists:categories,id'],
+            // Free text: a name, a word from the bio, a specialty.
+            'q'                  => ['nullable', 'string', 'max:80'],
             'category'           => ['nullable', 'string', 'max:64'],
             'language_id'        => ['nullable', 'integer', 'exists:languages,id'],
             'language'           => ['nullable', 'string', 'size:2'],

@@ -58,7 +58,11 @@ class JitsiService
             })
             ->implode('&');
 
-        $base = rtrim((string) config('jitsi.base_url'), '/').'/'.$roomName;
+        $root = rtrim((string) config('jitsi.base_url'), '/');
+        if ($root === '') {
+            throw new \App\Exceptions\ServiceUnavailableException('Video calls are not set up yet. Please contact Akilil support.');
+        }
+        $base = $root.'/'.$roomName;
 
         return $config === '' ? $base : $base.'#'.$config;
     }

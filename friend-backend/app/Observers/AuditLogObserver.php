@@ -52,8 +52,29 @@ class AuditLogObserver
         $this->log('deleted', $subject, $subject->getOriginal(), null);
     }
 
+    /** Fields never copied into the audit trail, on any model. */
+    private const REDACTED = [
+        'password', 'remember_token', 'totp_secret', 'totp_recovery_codes',
+        'content', 'content_encrypted', 'notes', 'plan', 'room_token', 'push_token',
+    ];
+
+    private function scrub(Model $subject, ?array $values): ?array
+    {
+        if ($values === null) return null;
+        $drop = array_merge($subject->getHidden(), self::REDACTED);
+        foreach ($drop as $key) {
+            if (array_key_exists($key, $values)) {
+                $values[$key] = '[redacted]';
+            }
+        }
+        return $values;
+    }
+
     private function log(string $action, Model $subject, ?array $before, ?array $after): void
     {
+        $before = $this->scrub($subject, $before);
+        $after  = $this->scrub($subject, $after);
+
         $user = Auth::user();
         if (! $user) return;   // no actor → skip (background jobs, etc.)
 

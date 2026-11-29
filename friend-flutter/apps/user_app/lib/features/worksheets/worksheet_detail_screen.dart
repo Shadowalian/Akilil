@@ -18,7 +18,9 @@ class _WorksheetDetailScreenState extends ConsumerState<WorksheetDetailScreen> {
   late Map<String, dynamic> _worksheet;
   final Map<String, TextEditingController> _controllers = {};
   bool _saving = false;
-  String? _selectedDistortion;
+  /// Several thinking traps often show up in one thought, so any number
+  /// can be picked. Stored one per line.
+  final Set<String> _selectedDistortions = {};
 
   static List<String> get _distortions => [
     tr('All-or-Nothing Thinking'),
@@ -55,7 +57,9 @@ class _WorksheetDetailScreenState extends ConsumerState<WorksheetDetailScreen> {
       final val = saved[id] ?? '';
       _controllers[id] = TextEditingController(text: val);
       if (f['type'] == 'distortion_picker') {
-        _selectedDistortion = val.isNotEmpty ? val : null;
+        _selectedDistortions
+          ..clear()
+          ..addAll(val.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty));
       }
     }
   }
@@ -72,9 +76,8 @@ class _WorksheetDetailScreenState extends ConsumerState<WorksheetDetailScreen> {
     setState(() => _saving = true);
     await ref.read(worksheetStoreProvider.notifier).save(widget.worksheetId, {
       for (final e in _controllers.entries) e.key: e.value.text,
-      if (_selectedDistortion != null)
-        for (final f in ((_worksheet['fields'] as List?) ?? const []))
-          if (f['type'] == 'distortion_picker') f['id'] as String: _selectedDistortion!,
+      for (final f in ((_worksheet['fields'] as List?) ?? const []))
+        if (f['type'] == 'distortion_picker') f['id'] as String: _selectedDistortions.join('\n'),
     });
     if (!mounted) return;
 
@@ -269,25 +272,27 @@ class _WorksheetDetailScreenState extends ConsumerState<WorksheetDetailScreen> {
             label,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(color: FriendColors.textPrimary),
           ),
+          const SizedBox(height: 4),
+          Text(tr('Pick all that fit.'), style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: _distortions.map((d) {
-              final isSel = _selectedDistortion == d;
-              return ChoiceChip(
+              final isSel = _selectedDistortions.contains(d);
+              return FilterChip(
                 label: Text(d),
                 selected: isSel,
+                showCheckmark: true,
+                checkmarkColor: Colors.white,
                 onSelected: (sel) {
-                  if (sel) {
-                    setState(() {
-                      _selectedDistortion = d;
-                      _controllers[id]?.text = d;
-                    });
-                  }
+                  setState(() {
+                    sel ? _selectedDistortions.add(d) : _selectedDistortions.remove(d);
+                    _controllers[id]?.text = _selectedDistortions.join('\n');
+                  });
                 },
-                selectedColor: FriendColors.primaryLight,
-                labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(color: isSel ? FriendColors.primaryDeep : FriendColors.textPrimary),
+                selectedColor: FriendColors.selected,
+                labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(color: isSel ? Colors.white : FriendColors.textPrimary),
                 backgroundColor: FriendColors.surface,
                 side: BorderSide(
                   color: isSel ? FriendColors.primary : FriendColors.border,

@@ -118,7 +118,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, size: 24),
-          onPressed: () => context.canPop() ? context.pop() : context.go(AppRoutes.home),
+          onPressed: () => context.canPop() ? context.pop() : context.go(AppRoutes.profile),
         ),
       ),
       body: RefreshIndicator(

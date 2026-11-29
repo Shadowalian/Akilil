@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\StaffAccess;
 use App\Filament\Resources\SessionNoteResource\Pages;
 use App\Models\SessionNote;
 use Filament\Forms;
@@ -16,17 +17,22 @@ use Filament\Tables\Table;
  */
 class SessionNoteResource extends Resource
 {
+    use StaffAccess;
+
+    protected static ?string $modelLabel = 'clinical note';
+    protected static ?string $pluralModelLabel = 'clinical notes';
+
+    protected static array $staffRoles = ['admin'];
+
     protected static ?string $model = SessionNote::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-document-text';
 
     protected static ?string $navigationGroup = 'Care';
 
-    protected static ?string $navigationLabel = 'Clinical Notes';
+    protected static ?string $navigationLabel = 'Clinical notes';
 
-    protected static ?string $modelLabel = 'Clinical Note';
 
-    protected static ?string $pluralModelLabel = 'Clinical Notes';
 
     protected static ?int $navigationSort = 3;
 
@@ -73,7 +79,7 @@ class SessionNoteResource extends Resource
     {
         return $table
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn ($q) => $q->with(['appointment', 'professional', 'client']))
+            ->modifyQueryUsing(fn ($query) => $query->with(['appointment', 'professional', 'client']))
             ->columns([
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Date')
@@ -105,7 +111,7 @@ class SessionNoteResource extends Resource
                         Forms\Components\DatePicker::make('from'),
                         Forms\Components\DatePicker::make('to'),
                     ])
-                    ->query(fn ($q, array $data) => $q
+                    ->query(fn ($query, array $data) => $query
                         ->when($data['from'] ?? null, fn ($q, $d) => $q->whereDate('created_at', '>=', $d))
                         ->when($data['to'] ?? null, fn ($q, $d) => $q->whereDate('created_at', '<=', $d))
                     ),

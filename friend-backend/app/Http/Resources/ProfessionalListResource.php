@@ -33,6 +33,9 @@ class ProfessionalListResource extends JsonResource
             'couples_rate_cents' => $this->priceFor('couples'),
             'family_rate_cents'  => $this->priceFor('family'),
             'intro_video_url'   => $this->intro_video_url,
+            // So the app can show and filter by them without opening each profile.
+            'specialties'       => $this->whenLoaded('specialties', fn () => $this->specialties->map(fn ($s) => ['id' => $s->id, 'name' => $s->name])->values()),
+            'languages'         => $this->whenLoaded('languages', fn () => $this->languages->map(fn ($l) => ['code' => $l->code, 'name' => $l->name])->values()),
         ];
     }
 }

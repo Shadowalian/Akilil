@@ -132,6 +132,7 @@ class RecipeController extends Controller
     {
         $recipe = $this->owned($request, $id);
         abort_if($this->cooking->recipeInUse($recipe), 422, 'This recipe is attached to an upcoming session. Finish or cancel it first.');
+        abort_if($recipe->status === 'removed', 403, 'This recipe was taken down by Akilil. Contact support to have it reviewed.');
         $recipe->update(['status' => 'archived']);
 
         return response()->json(['recipe' => $this->full($recipe, $request)]);
@@ -209,6 +210,8 @@ class RecipeController extends Controller
 
     private function publishOrFail(Recipe $recipe): void
     {
+        // Taken down by Akilil moderators: only they can put it back.
+        abort_if($recipe->status === 'removed', 403, 'This recipe was taken down by Akilil. Contact support to have it reviewed.');
         $recipe->loadCount(['ingredients', 'steps']);
         if ($recipe->ingredients_count < 1) {
             throw ValidationException::withMessages(['ingredients' => ['Add at least one ingredient before publishing.']]);

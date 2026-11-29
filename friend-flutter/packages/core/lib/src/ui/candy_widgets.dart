@@ -166,11 +166,21 @@ class FriendBackButton extends StatelessWidget {
 
   final VoidCallback? onPressed;
 
+  /// Where "back" goes when there is nothing to pop (the page was opened
+  /// from a link or the browser was reloaded). Each app sets this to its
+  /// router's idea of the parent page, so back never does nothing.
+  static void Function(BuildContext context)? whenNothingToPop;
+
+  static Future<void> goBack(BuildContext context) async {
+    final popped = await Navigator.of(context).maybePop();
+    if (!popped && context.mounted) whenNothingToPop?.call(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-      onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
+      onPressed: onPressed ?? () => goBack(context),
       icon: const Icon(Icons.arrow_back_rounded, size: 24, color: FriendColors.textPrimary),
     );
   }

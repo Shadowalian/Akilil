@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\StaffAccess;
 use App\Filament\Resources\LiveStreamResource\Pages;
 use App\Models\LiveStream;
 use App\Services\LiveFeedService;
@@ -15,13 +16,20 @@ use Filament\Tables\Table;
  */
 class LiveStreamResource extends Resource
 {
+    use StaffAccess;
+
+    protected static ?string $modelLabel = 'live stream';
+    protected static ?string $pluralModelLabel = 'live streams';
+
+    protected static array $staffRoles = ['admin', 'moderator'];
+
     protected static ?string $model = LiveStream::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-signal';
 
     protected static ?string $navigationGroup = 'Live';
 
-    protected static ?string $navigationLabel = 'Broadcasts';
+    protected static ?string $navigationLabel = 'Live streams';
 
     protected static ?int $navigationSort = 1;
 

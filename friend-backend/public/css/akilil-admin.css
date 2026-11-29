@@ -1,0 +1,158 @@
+/*
+ * Akilil admin theme. Same tokens as the apps (packages/core design_tokens):
+ * cream canvas, white surfaces separated by hairlines, near-black ink,
+ * orange for actions, aqua for calm/info, yellow for optimism.
+ */
+@font-face { font-family: 'Geist'; src: url('/fonts/Geist-Regular.otf') format('opentype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Geist'; src: url('/fonts/Geist-Medium.otf') format('opentype'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Geist'; src: url('/fonts/Geist-SemiBold.otf') format('opentype'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Geist'; src: url('/fonts/Geist-Bold.otf') format('opentype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Noto Sans Ethiopic'; src: url('/fonts/NotoSansEthiopic-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Noto Sans Ethiopic'; src: url('/fonts/NotoSansEthiopic-SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
+
+:root {
+  --ak-bg: #FFF8EE;
+  --ak-surface: #FFFFFF;
+  --ak-recessed: #FFF0DC;
+  --ak-ink: #1F2A37;
+  --ak-ink-2: #4B5563;
+  --ak-muted: #6B7280;
+  --ak-border: #F3E3CC;
+  --ak-border-strong: #E8D2B4;
+  --ak-divider: #F7EBDA;
+  --ak-primary: #CC4A0A;
+  --ak-orange: #F97316;
+  --ak-primary-light: #FFEDD5;
+  --ak-aqua: #0EA5B7;
+  --ak-aqua-light: #D9F6F9;
+  --ak-yellow: #FBBF24;
+  --ak-action: linear-gradient(135deg, #F26A1B 0%, #CC4A0A 100%);
+  --ak-sunrise: linear-gradient(135deg, #F97316 0%, #E5486B 100%);
+  --ak-radius-card: 16px;
+  --ak-radius-control: 12px;
+  --ak-shadow-card: 0 1px 2px rgba(90, 74, 32, .04);
+  --ak-shadow-raised: 0 1px 3px rgba(90, 74, 32, .06), 0 10px 24px rgba(90, 74, 32, .08);
+  --font-family: 'Geist', 'Noto Sans Ethiopic', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html, body, .fi-body, input, select, textarea, button { font-family: var(--font-family) !important; }
+.fi-body { background: var(--ak-bg) !important; color: var(--ak-ink); -webkit-font-smoothing: antialiased; }
+.fi-main-ctn, .fi-layout { background: var(--ak-bg) !important; }
+
+/* Numbers line up in tables and stats. */
+.fi-ta-text-item, .fi-wi-stats-overview-stat-value, .fi-badge { font-variant-numeric: tabular-nums; }
+
+/* ── Brand ──────────────────────────────────────────────────────────── */
+.akilil-brand { display: flex; align-items: center; gap: 8px; }
+.akilil-brand-name { font-weight: 700; font-size: 17px; letter-spacing: -.01em; color: var(--ak-ink); }
+.akilil-brand-tag {
+  font-size: 11px; font-weight: 600; color: #fff; background: var(--ak-primary);
+  padding: 2px 6px; border-radius: 5px; letter-spacing: .01em;
+}
+
+/* ── Chrome ─────────────────────────────────────────────────────────── */
+.fi-topbar > nav {
+  background: rgba(255, 255, 255, .92) !important;
+  backdrop-filter: saturate(1.4) blur(10px);
+  box-shadow: none !important;
+  border-bottom: 1px solid var(--ak-divider);
+}
+.fi-sidebar { background: var(--ak-bg) !important; }
+.fi-sidebar-header { background: var(--ak-bg) !important; box-shadow: none !important; border-bottom: 1px solid var(--ak-divider); }
+.fi-sidebar-group-label { font-size: 12px !important; font-weight: 600 !important; color: var(--ak-muted) !important; letter-spacing: 0 !important; }
+.fi-sidebar-item-button { border-radius: 10px !important; }
+.fi-sidebar-item-label { font-weight: 500; color: var(--ak-ink-2); }
+.fi-sidebar-item-icon { color: var(--ak-muted) !important; }
+.fi-sidebar-item-button:hover { background: var(--ak-recessed) !important; }
+.fi-sidebar-item-active .fi-sidebar-item-button {
+  background: var(--ak-primary-light) !important;
+  box-shadow: inset 3px 0 0 var(--ak-primary);
+}
+.fi-sidebar-item-active .fi-sidebar-item-label { color: var(--ak-primary) !important; font-weight: 600; }
+.fi-sidebar-item-active .fi-sidebar-item-icon { color: var(--ak-primary) !important; }
+
+/* ── Headings ───────────────────────────────────────────────────────── */
+.fi-header-heading { font-weight: 700 !important; letter-spacing: -.02em !important; color: var(--ak-ink) !important; }
+.fi-header-subheading { color: var(--ak-ink-2) !important; }
+.fi-breadcrumbs { font-size: 13px; }
+
+/* ── Surfaces: white, hairline, barely-there lift ───────────────────── */
+.fi-section, .fi-ta-ctn, .fi-wi-stats-overview-stat, .fi-wi-chart > .fi-section, .fi-fo-tabs, .fi-in-repeatable-item {
+  background: var(--ak-surface) !important;
+  border-radius: var(--ak-radius-card) !important;
+  box-shadow: var(--ak-shadow-card) !important;
+  --tw-ring-color: var(--ak-border) !important;
+}
+.fi-section-header-heading { font-weight: 600 !important; letter-spacing: -.01em; }
+.fi-section-header { border-color: var(--ak-divider) !important; }
+
+/* Tables */
+.fi-ta-header-cell { background: #FFFBF5 !important; }
+.fi-ta-header-cell-label { font-size: 12px !important; font-weight: 600 !important; color: var(--ak-muted) !important; }
+.fi-ta-row { transition: background-color .12s ease; }
+.fi-ta-row:hover { background: #FFFBF5 !important; }
+.fi-ta-table > :not([hidden]) ~ :not([hidden]), .fi-ta-table tbody > tr { border-color: var(--ak-divider) !important; }
+.fi-ta-header-toolbar, .fi-ta-header { border-color: var(--ak-divider) !important; }
+
+/* Tabs above tables look like the apps' filter pills */
+.fi-tabs { background: transparent !important; box-shadow: none !important; --tw-ring-color: transparent !important; gap: 6px; padding: 0 !important; }
+.fi-tabs-item { border-radius: 999px !important; padding: 6px 14px !important; background: var(--ak-surface); box-shadow: inset 0 0 0 1px var(--ak-border); }
+.fi-tabs-item-active { background: var(--ak-primary) !important; box-shadow: none; }
+.fi-tabs-item-active .fi-tabs-item-label { color: #fff !important; }
+.fi-tabs-item-active .fi-badge { background: rgba(255,255,255,.22) !important; color: #fff !important; --tw-ring-color: transparent !important; }
+
+/* ── Controls ───────────────────────────────────────────────────────── */
+.fi-btn { border-radius: var(--ak-radius-control) !important; font-weight: 600 !important; }
+.fi-btn.fi-color-primary:not(.fi-btn-outlined) {
+  background: var(--ak-action) !important;
+  box-shadow: 0 6px 16px -6px rgba(204, 74, 10, .55) !important;
+}
+.fi-btn.fi-color-primary:not(.fi-btn-outlined):hover { filter: brightness(1.05); }
+.fi-input-wrp { border-radius: var(--ak-radius-control) !important; --tw-ring-color: var(--ak-border-strong) !important; }
+.fi-input-wrp:focus-within { --tw-ring-color: var(--ak-orange) !important; box-shadow: 0 0 0 3px rgba(249, 115, 22, .18) !important; }
+.fi-badge { border-radius: 6px !important; font-weight: 600 !important; }
+.fi-modal-window { border-radius: 20px !important; }
+.fi-dropdown-panel { border-radius: 14px !important; box-shadow: var(--ak-shadow-raised) !important; }
+.fi-pagination-item-active { background: var(--ak-primary-light) !important; }
+
+/* ── Dashboard stats: a coloured rail per tile ──────────────────────── */
+.fi-wi-stats-overview-stat { position: relative; overflow: hidden; }
+.fi-wi-stats-overview-stat::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ak-aqua); }
+.fi-wi-stats-overview-stats-ctn > :nth-child(6n+1)::before { background: var(--ak-orange); }
+.fi-wi-stats-overview-stats-ctn > :nth-child(6n+2)::before { background: var(--ak-aqua); }
+.fi-wi-stats-overview-stats-ctn > :nth-child(6n+3)::before { background: #7C5CD6; }
+.fi-wi-stats-overview-stats-ctn > :nth-child(6n+4)::before { background: #16A34A; }
+.fi-wi-stats-overview-stats-ctn > :nth-child(6n+5)::before { background: #F59E0B; }
+.fi-wi-stats-overview-stats-ctn > :nth-child(6n+6)::before { background: #EC4899; }
+.fi-wi-stats-overview-stat-value { letter-spacing: -.02em; }
+
+/* Needs-attention list */
+.ak-attention { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.ak-attention a {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px;
+  background: var(--ak-surface); box-shadow: inset 0 0 0 1px var(--ak-border); text-decoration: none;
+  transition: box-shadow .15s ease, transform .15s ease;
+}
+.ak-attention a:hover { box-shadow: inset 0 0 0 1px var(--ak-border-strong), var(--ak-shadow-raised); transform: translateY(-1px); }
+.ak-attention .ak-dot { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.ak-attention .ak-dot svg { width: 20px; height: 20px; }
+.ak-attention .ak-count { font-size: 22px; font-weight: 700; color: var(--ak-ink); line-height: 1; font-variant-numeric: tabular-nums; }
+.ak-attention .ak-label { font-size: 13px; color: var(--ak-ink-2); margin-top: 3px; }
+.ak-attention .ak-zero .ak-count { color: var(--ak-muted); }
+.ak-allclear { display: flex; align-items: center; gap: 10px; color: var(--ak-ink-2); font-size: 14px; }
+
+/* ── Sign-in ────────────────────────────────────────────────────────── */
+.fi-simple-layout { background: var(--ak-bg) !important; position: relative; }
+.fi-simple-layout::before {
+  content: ''; position: fixed; inset: 0 0 auto 0; height: 46vh; background: var(--ak-sunrise);
+  border-radius: 0 0 40px 40px; z-index: 0;
+}
+.fi-simple-main-ctn { position: relative; z-index: 1; }
+.fi-simple-main {
+  border-radius: 24px !important; box-shadow: var(--ak-shadow-raised) !important;
+  --tw-ring-color: var(--ak-border) !important; background: var(--ak-surface) !important;
+}
+.fi-simple-header-heading { font-weight: 700 !important; letter-spacing: -.02em !important; }
+
+/* Safety-first colours stay legible */
+.fi-color-danger.fi-badge { --tw-ring-color: rgba(220, 38, 38, .25); }

@@ -69,7 +69,7 @@ class TherapyGroupMeetingController extends Controller
             'title' => ['nullable', 'string', 'max:160'],
             'scheduled_at' => ['required', 'date', 'after:now'],
             'duration_minutes' => ['nullable', 'integer', 'min:15', 'max:240'],
-            'price_cents' => ['nullable', 'integer', 'min:0'],
+            'price_cents' => ['nullable', 'integer', 'min:0', 'max:'.(int) config('akilil.pricing.max_group_seat_cents')],
             'recipe_id' => ['nullable', 'integer'],
         ]);
         $startsAt = CarbonImmutable::parse($data['scheduled_at'])->utc();

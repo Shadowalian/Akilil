@@ -21,3 +21,7 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Published by `php artisan filament:assets` at deploy time
+/public/js/filament
+/public/css/filament

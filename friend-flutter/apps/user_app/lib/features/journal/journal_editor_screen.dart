@@ -71,7 +71,7 @@ class _JournalEditorScreenState extends ConsumerState<JournalEditorScreen> {
         await dio.put('/journal-entries/${widget.entryId}', data: payload);
       }
       if (!mounted) return;
-      context.go('/journal');
+      context.canPop() ? context.pop(true) : context.go('/journal');
     } on DioException catch (e) {
       if (!mounted) return;
       final msg = e.response?.data is Map
@@ -104,7 +104,7 @@ class _JournalEditorScreenState extends ConsumerState<JournalEditorScreen> {
     final dio = ref.read(dioProvider);
     await dio.delete('/journal-entries/${widget.entryId}');
     if (!mounted) return;
-    context.go('/journal');
+    context.canPop() ? context.pop(true) : context.go('/journal');
   }
 
   @override

@@ -17,7 +17,11 @@ class CommunityPostResource extends JsonResource
             'reactions_count'   => (int) $this->reactions_count,
             'comments_count'    => (int) $this->comments_count,
             'moderation_status' => $this->moderation_status,
-            'author'            => $this->whenLoaded('author', fn () => $this->author?->only(['id', 'name'])),
+            // First name only: circles are open to everyone on Akilil.
+            'author'            => $this->whenLoaded('author', fn () => $this->author ? [
+                'id'   => $this->author->id,
+                'name' => strtok(trim((string) $this->author->name), ' ') ?: 'Member',
+            ] : null),
             'created_at'        => optional($this->created_at)?->toIso8601String(),
         ];
     }

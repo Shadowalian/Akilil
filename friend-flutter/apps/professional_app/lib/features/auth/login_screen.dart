@@ -80,10 +80,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             password: password,
             askTwoFactorCode: () => showTwoFactorPrompt(context),
           );
-      await ref.read(appLockProvider.notifier).saveBiometricCredentials(
-            email: email,
-            password: password,
-          );
+      // Only people who turned on fingerprint sign-in have it remembered.
+      final lock = ref.read(appLockProvider.notifier);
+      if (lock.biometricEnabled) {
+        await lock.saveBiometricCredentials(email: email, password: password);
+      } else {
+        await lock.clearSavedBiometricCredentials();
+      }
     } on DioException catch (e) {
       setState(() {
         if (e.type == DioExceptionType.connectionTimeout ||
@@ -215,7 +218,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ],
                             const SizedBox(height: 28),
                             FriendGlowButton(label: tr('Sign in'), busy: _busy, expanded: true, onPressed: _submit),
-                            if (lock.biometricsAvailable) ...[
+                            if (lock.biometricsAvailable && lock.biometricEnabled) ...[
                               const SizedBox(height: 12),
                               FriendGlowButton(
                                 label: tr('Sign in with Face ID / Fingerprint'),

@@ -6,8 +6,11 @@
 
 return [
 
-    'domain' => env('JITSI_DOMAIN', '13.140.131.249:8443'),
-    'base_url' => env('JITSI_BASE_URL', 'https://13.140.131.249:8443'),
+    // Must be an https address with a real certificate (e.g. meet.akilil.app):
+    // phones and browsers refuse camera and microphone on anything else.
+    // Left empty, video rooms answer "not set up yet" instead of a dead screen.
+    'domain' => env('JITSI_DOMAIN'),
+    'base_url' => env('JITSI_BASE_URL'),
 
     'use_jwt' => (bool) env('JITSI_USE_JWT', false),
 

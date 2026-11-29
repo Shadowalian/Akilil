@@ -87,6 +87,7 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
     var consent = false;
     final ok = await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (sheet) => StatefulBuilder(
         builder: (context, setSheet) => Padding(

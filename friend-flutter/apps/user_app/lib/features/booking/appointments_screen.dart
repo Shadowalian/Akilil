@@ -64,7 +64,7 @@ class AppointmentsScreen extends ConsumerWidget {
                 title: tr('No sessions yet'),
                 message: tr('Discover someone who feels right.'),
                 ctaLabel: tr('Find someone'),
-                onCta: () => context.go('/'),
+                onCta: () => context.push('/'),
               ),
             ]);
           }
@@ -99,7 +99,7 @@ class AppointmentsScreen extends ConsumerWidget {
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
-                          TextButton(onPressed: () => context.go('/'), child: Text(tr('Find someone'))),
+                          TextButton(onPressed: () => context.push('/'), child: Text(tr('Find someone'))),
                         ],
                       ),
                     )
@@ -230,7 +230,7 @@ class _UpcomingCard extends ConsumerWidget {
                     label: tr('Check camera'),
                     secondary: true,
                     expanded: true,
-                    onPressed: () => context.go('/appointments/$id/setup'),
+                    onPressed: () => context.push('/appointments/$id/setup'),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -239,7 +239,7 @@ class _UpcomingCard extends ConsumerWidget {
                     label: canJoin ? tr('Join session') : tr('Waiting room'),
                     icon: canJoin ? Icons.videocam_rounded : null,
                     expanded: true,
-                    onPressed: waitingAccept ? null : () => context.go('/appointments/$id/room'),
+                    onPressed: waitingAccept ? null : () => context.push('/appointments/$id/room'),
                   ),
                 ),
               ],
@@ -328,7 +328,7 @@ class _PastRow extends StatelessWidget {
             ),
           ),
           if (proProfileId != null)
-            TextButton(onPressed: () => context.go('/pros/$proProfileId'), child: Text(tr('Book again'))),
+            TextButton(onPressed: () => context.push('/pros/$proProfileId'), child: Text(tr('Book again'))),
         ],
       ),
     );

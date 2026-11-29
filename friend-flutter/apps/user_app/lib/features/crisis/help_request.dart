@@ -40,6 +40,7 @@ Future<bool> sendHelpRequest(
 Future<void> showHelpRequestSheet(BuildContext context, WidgetRef ref, {String reason = 'asked_for_help'}) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: FriendColors.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),

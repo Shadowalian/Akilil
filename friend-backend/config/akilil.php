@@ -49,6 +49,23 @@ return [
     // Ethiopian birr unless the deployment says otherwise.
     'currency' => env('AKILIL_CURRENCY', 'ETB'),
 
+    // The most a professional may charge (cents). Keeps care affordable and
+    // stops typos like 1,200,000 ETB. Admins change it in Platform settings.
+    'pricing' => [
+        'max_session_cents'    => (int) env('AKILIL_MAX_SESSION_CENTS', 500000),
+        'max_group_seat_cents' => (int) env('AKILIL_MAX_GROUP_SEAT_CENTS', 200000),
+    ],
+
+    // Switches the admin team can flip at runtime (Settings page).
+    'registrations_open'        => (bool) env('AKILIL_REGISTRATIONS_OPEN', true),
+    'professional_signups_open' => (bool) env('AKILIL_PRO_SIGNUPS_OPEN', true),
+
+    // Banner shown at the top of both apps (e.g. planned maintenance).
+    'notice' => [
+        'enabled' => false,
+        'text'    => '',
+    ],
+
     'fees' => [
         // Platform commission kept from each completed session / group seat.
         'session_percent' => (float) env('AKILIL_FEE_SESSION_PERCENT', 20),

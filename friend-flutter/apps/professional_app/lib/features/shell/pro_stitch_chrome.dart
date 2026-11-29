@@ -43,6 +43,7 @@ class ProSosButton extends StatelessWidget {
   void _showCrisisSheet(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       builder: (ctx) {
         final theme = Theme.of(ctx);
         Widget line(String number, String label) => ListTile(
