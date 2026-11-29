@@ -4,4 +4,4 @@ namespace App\Services\Payments;
 
 use RuntimeException;
 
-class GatewayException extends RuntimeException {}
+class GatewayException extends \App\Exceptions\ServiceUnavailableException {}

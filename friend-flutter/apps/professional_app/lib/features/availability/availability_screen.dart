@@ -182,6 +182,7 @@ class _RulesList extends ConsumerWidget {
     TimeOfDay end = const TimeOfDay(hour: 17, minute: 0);
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (sheetCtx) {
         return StatefulBuilder(builder: (ctx, setState) {
@@ -302,19 +303,28 @@ class _BlocksList extends ConsumerWidget {
       body: provider.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text("Couldn't load blocks.")),
-        data: (list) => list.isEmpty
-            ? Center(
-                child: Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Text(tr('No time off scheduled.')),
-                ),
-              )
-            : ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: list.length,
+        data: (list) => ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                itemCount: list.length + 1,
                 separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (_, i) {
-                  final b = list[i];
+                itemBuilder: (_, index) {
+                  // What time off is, before anyone has to ask.
+                  if (index == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: CandyCard(
+                        tint: FriendColors.aqua,
+                        padding: const EdgeInsets.all(14),
+                        child: Text(
+                          list.isEmpty
+                              ? tr('Going away, ill, or busy one afternoon? Add time off and clients cannot book you then, even inside your weekly hours. Sessions already booked are not cancelled.')
+                              : tr('Clients cannot book you during these dates, even inside your weekly hours.'),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: FriendColors.textPrimary),
+                        ),
+                      ),
+                    );
+                  }
+                  final b = list[index - 1];
                   final from = DateTime.parse(
                     (b['start_at'] ?? b['starts_at']) as String,
                   );
@@ -354,6 +364,7 @@ class _BlocksList extends ConsumerWidget {
     final reasonCtrl = TextEditingController();
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (sheetCtx) {
         return StatefulBuilder(builder: (ctx, setState) {

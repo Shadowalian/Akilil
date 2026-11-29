@@ -67,7 +67,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ref.invalidate(_dashboardProvider);
       if (!mounted) return;
       if (accept) {
-        context.go('/sessions/$id/host');
+        context.push('/sessions/$id/host');
       } else {
         _toast(tr('Request declined.'));
       }
@@ -88,7 +88,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final user = ref.watch(currentUserProvider);
     final theme = Theme.of(context);
 
-    final header = ProStitchCommandHeader(avatarInitial: user?.name, onAvatarTap: () => context.go('/profile'));
+    final header = ProStitchCommandHeader(avatarInitial: user?.name, onAvatarTap: () => context.push('/profile'));
 
     return Column(
       children: [
@@ -142,7 +142,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         today: _sessionsToday(upcoming),
                         earned: _formatMtd(earnings),
                         rating: ratingCount > 0 ? rating.toStringAsFixed(1) : '—',
-                        onEarnings: () => context.go('/earnings'),
+                        onEarnings: () => context.push('/earnings'),
                       ),
                       const SizedBox(height: 12),
                       _WalkInCard(enabled: offersWalkIn, onChanged: _toggleWalkIn),
@@ -157,9 +157,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       const SizedBox(height: FriendLayout.sectionGap),
                       _QueueSection(
                         queue: queue,
-                        onLaunchMeet: (id) => context.go('/sessions/$id/host'),
+                        onLaunchMeet: (id) => context.push('/sessions/$id/host'),
                         onDossier: _openDossier,
-                        onAll: () => context.go('/sessions'),
+                        onAll: () => context.push('/sessions'),
                       ),
                       _OnboardingNudge(onboarding: onboarding),
                       const SizedBox(height: FriendLayout.sectionGap),
@@ -167,9 +167,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       FriendListGroup(
                         children: [
                           FriendMenuTile(icon: Icons.sensors_rounded, title: tr('Go live'), subtitle: tr('Broadcast a reflection or cook-along'), onTap: () => context.push('/live')),
-                          FriendMenuTile(icon: Icons.calendar_month_outlined, title: tr('Weekly hours'), subtitle: tr('When clients can book you'), onTap: () => context.go('/availability')),
-                          FriendMenuTile(icon: Icons.people_outline_rounded, title: tr('Clients'), onTap: () => context.go('/clients')),
-                          FriendMenuTile(icon: Icons.payments_outlined, title: tr('Earnings'), onTap: () => context.go('/earnings')),
+                          FriendMenuTile(icon: Icons.calendar_month_outlined, title: tr('Weekly hours'), subtitle: tr('When clients can book you'), onTap: () => context.push('/availability')),
+                          FriendMenuTile(icon: Icons.people_outline_rounded, title: tr('Clients'), onTap: () => context.push('/clients')),
+                          FriendMenuTile(icon: Icons.payments_outlined, title: tr('Earnings'), onTap: () => context.push('/earnings')),
                         ],
                       ),
                     ],
@@ -302,7 +302,9 @@ class _WalkInCard extends StatelessWidget {
                 Text(tr('Available for walk-ins'), style: theme.textTheme.titleSmall),
                 const SizedBox(height: 2),
                 Text(
-                  enabled ? tr('Clients can ask you for a free listening session now.') : tr('Turn on to take free listening requests.'),
+                  enabled
+                      ? tr('On: clients can ask you for a short, free listening session right now. You accept or decline each one.')
+                      : tr('A walk-in is a short, free, unscheduled chat with someone who needs to talk now. Turn on when you have time.'),
                   style: theme.textTheme.bodySmall,
                 ),
               ],
@@ -596,7 +598,7 @@ class _OnboardingNudge extends StatelessWidget {
       padding: const EdgeInsets.only(top: 12),
       child: CandyCard(
         tint: FriendColors.warning,
-        onTap: () => context.go('/onboarding'),
+        onTap: () => context.push('/onboarding'),
         child: Row(
           children: [
             const Icon(Icons.checklist_rounded, color: FriendColors.warning),

@@ -20,6 +20,8 @@ class PlatformStatusController extends Controller
             'professional_signups_open' => (bool) config('akilil.professional_signups_open'),
             'notice'                    => $notice !== '' ? $notice : null,
             'currency'                  => config('akilil.currency'),
+            'max_session_cents'         => (int) config('akilil.pricing.max_session_cents'),
+            'max_group_seat_cents'      => (int) config('akilil.pricing.max_group_seat_cents'),
         ]);
     }
 }

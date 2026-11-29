@@ -44,6 +44,16 @@ class ProfessionalController extends Controller
             $q->whereHas('languages', fn ($l) => $l->where('languages.code', $code));
         }
 
+        if ($text = trim((string) $request->input('q'))) {
+            $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], mb_strtolower($text)).'%';
+            $q->where(function ($w) use ($like) {
+                $w->whereHas('user', fn ($u) => $u->whereRaw('LOWER(name) LIKE ?', [$like]))
+                  ->orWhereRaw('LOWER(bio) LIKE ?', [$like])
+                  ->orWhereHas('specialties', fn ($sp) => $sp->whereRaw('LOWER(specialties.name) LIKE ?', [$like]))
+                  ->orWhereHas('category', fn ($c) => $c->whereRaw('LOWER(categories.name) LIKE ?', [$like]));
+            });
+        }
+
         if ($sid = $request->input('specialty_id')) {
             $q->whereHas('specialties', fn ($s) => $s->where('specialties.id', $sid));
         }

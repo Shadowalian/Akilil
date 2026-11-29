@@ -18,14 +18,17 @@ class MainShell extends ConsumerWidget {
     if (location.startsWith('/journal') || location.startsWith('/mood')) {
       return 3;
     }
-    if (location.startsWith('/profile')) return 4;
-    return 1;
+    if (location == '/' || location.startsWith('/pros') || location.startsWith('/recipes')) return 1;
+    // Everything else (wallet, settings, groups, live, worksheets…) is
+    // reached from the Profile menu, so Profile stays highlighted.
+    return 4;
   }
 
-  /// The dock belongs to the five tab roots. Pushed pages (a profile, a
-  /// booking, a recipe, a live room) own the bottom of the screen.
+  /// The dock stays on every ordinary page, like a tab bar should. It steps
+  /// aside only where the screen needs its own bottom: booking, a video or
+  /// live room, a chat thread with its composer, and the journal editor.
   static final _fullScreen = RegExp(
-    r'^/(pros/|recipes/|live|family|wallet|groups/\d|groups/meetings|messages/\d|journal/|community/\d|worksheets/\d|settings|notifications|crisis|appointments/\d)',
+    r'^/(pros/\d+/book|appointments/\d+/(room|setup)|live/\d|groups/meetings/\d|messages/\d|journal/(edit|\d))',
   );
 
   bool _hideDock(String location) => _fullScreen.hasMatch(location);

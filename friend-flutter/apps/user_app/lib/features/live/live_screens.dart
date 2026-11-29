@@ -141,7 +141,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go('/live');
+      context.push('/live');
     }
   }
 

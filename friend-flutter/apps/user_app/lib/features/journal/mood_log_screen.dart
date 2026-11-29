@@ -60,7 +60,7 @@ class _MoodLogScreenState extends ConsumerState<MoodLogScreen> {
       trailing: FriendIconChip(
         icon: Icons.insights_outlined,
         tooltip: tr('Analytics'),
-        onPressed: () => context.go('/mood/analytics'),
+        onPressed: () => context.push('/mood/analytics'),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

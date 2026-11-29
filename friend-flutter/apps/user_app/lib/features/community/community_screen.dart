@@ -27,12 +27,6 @@ class CommunityScreen extends ConsumerWidget {
       eyebrow: tr('Community'),
       title: tr('Circles'),
       subtitle: tr('Rooms where nobody has to explain themselves.'),
-      trailing: OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14)),
-        icon: const Icon(Icons.edit_outlined, size: 18),
-        label: Text(tr('Vent')),
-        onPressed: () => context.push(AppRoutes.vents),
-      ),
       onRefresh: () async => ref.invalidate(_channelsProvider),
       body: async.when(
         loading: () => const Center(
@@ -58,14 +52,87 @@ class CommunityScreen extends ConsumerWidget {
             );
           }
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const _HowCirclesWork(),
+              const SizedBox(height: 16),
               for (final c in channels) ...[
                 _ChannelTile(channel: c),
                 const SizedBox(height: 12),
               ],
+              const SizedBox(height: 12),
+              const _VentCard(),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Answers "how do I get in?" before anyone has to ask.
+class _HowCirclesWork extends StatelessWidget {
+  const _HowCirclesWork();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget line(IconData icon, String text) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 18, color: FriendColors.aquaDeep),
+              const SizedBox(width: 10),
+              Expanded(child: Text(text, style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.textSecondary))),
+            ],
+          ),
+        );
+    return CandyCard(
+      tint: FriendColors.aqua,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('How circles work'), style: theme.textTheme.titleSmall),
+          line(Icons.touch_app_outlined, tr('Tap a circle to join it. You can read and post straight away.')),
+          line(Icons.badge_outlined, tr('Others see your first name only.')),
+          line(Icons.flag_outlined, tr('Moderators review anything that is reported.')),
+        ],
+      ),
+    );
+  }
+}
+
+/// Vent is not a circle: it is a private page nobody else ever sees.
+class _VentCard extends StatelessWidget {
+  const _VentCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return CandyCard(
+      onTap: () => context.push(AppRoutes.vents),
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          const FriendIconTile(icon: Icons.lock_outline_rounded, color: FriendColors.lavender, size: 44),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('Vent privately'), style: theme.textTheme.titleSmall),
+                const SizedBox(height: 2),
+                Text(
+                  tr('Need to get something off your chest without anyone reading it? Write it here. Only you can see it, nobody replies, and you can delete it any time.'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: FriendColors.textMuted),
+        ],
       ),
     );
   }

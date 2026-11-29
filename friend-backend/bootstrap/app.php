@@ -24,9 +24,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        // Payment provider problems are a temporary outage for the user, not
-        // a server crash: answer 503 with a readable message.
-        $exceptions->render(function (\App\Services\Payments\GatewayException $e, $request) {
+        // Payment or video provider problems are a temporary outage for the
+        // user, not a server crash: answer 503 with a readable message.
+        $exceptions->render(function (\App\Exceptions\ServiceUnavailableException $e, $request) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => $e->getMessage()], 503);
             }

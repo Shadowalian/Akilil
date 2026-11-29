@@ -51,7 +51,7 @@ class GroupsScreen extends ConsumerWidget {
       final id = res.data?['group']?['id'];
       ref.invalidate(_proGroupsProvider);
       if (!context.mounted) return;
-      if (id != null) context.go('/groups/$id');
+      if (id != null) context.push('/groups/$id');
     } on DioException catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -102,7 +102,7 @@ class GroupsScreen extends ConsumerWidget {
                       '${g['is_open'] == true ? ' · open' : ''}',
                     ),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.go('/groups/${g['id']}'),
+                    onTap: () => context.push('/groups/${g['id']}'),
                   ),
                 );
               },
@@ -201,7 +201,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
   }
 
   Future<void> _startMeeting(int meetingId) async {
-    context.go('/groups/meetings/$meetingId/host');
+    context.push('/groups/meetings/$meetingId/host');
   }
 
   Future<void> _archive() async {
@@ -210,7 +210,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
       await dio.post('/therapy-groups/${widget.groupId}/archive');
       ref.invalidate(_proGroupsProvider);
       if (!mounted) return;
-      context.go('/groups');
+      context.canPop() ? context.pop() : context.go('/groups');
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

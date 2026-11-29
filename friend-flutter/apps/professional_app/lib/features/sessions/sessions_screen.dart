@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:friend_professional/features/clients/client_detail_screen.dart';
 import 'package:friend_professional/l10n/tr.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -29,7 +30,7 @@ class SessionsScreen extends ConsumerWidget {
       ref.invalidate(_sessionsProvider);
       if (!context.mounted) return;
       if (accept) {
-        context.go('/sessions/$id/host');
+        context.push('/sessions/$id/host');
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(tr('Request declined.'))),
@@ -191,12 +192,19 @@ class _ApptTile extends StatelessWidget {
     final details = [
       trDate('EEE d MMM · h:mm a', startsAt.toLocal()),
       if (kind == 'listening_request') tr('Walk-in'),
+      if (format == 'individual') tr('Individual'),
       if (format == 'couples') tr('Couples'),
       if (format == 'family') tr('Family'),
       if (format == 'child' || format == 'teen')
         trx('For ${(appt['dependent'] as Map?)?['name'] ?? 'a child'}', 'ለ${(appt['dependent'] as Map?)?['name'] ?? 'ልጅ'}'),
       if (appt['recipe'] is Map) '${(appt['recipe'] as Map)['title']}',
+      switch (appt['session_type']) {
+        'chat' => tr('Chat'),
+        'audio' || 'voice' => tr('Voice'),
+        _ => tr('Video'),
+      },
     ].join(' · ');
+    final note = (appt['client_note'] as String?)?.trim();
     final (label, color) = switch (status) {
       'confirmed' when !inWindow => (tr('Upcoming'), FriendColors.success),
       'confirmed' => (tr('Confirmed'), FriendColors.success),
@@ -208,8 +216,16 @@ class _ApptTile extends StatelessWidget {
       _ => (status, FriendColors.textSecondary),
     };
 
+    final client = appt['client'] as Map<String, dynamic>?;
     return InkWell(
-      onTap: canJoin ? () => context.go('/sessions/${appt['id']}/host') : null,
+      // Before it can start, a tap opens what you know about this client.
+      onTap: canJoin
+          ? () => context.push('/sessions/${appt['id']}/host')
+          : client == null
+              ? null
+              : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => ClientDetailScreen(user: client, sessionCount: 0),
+                  )),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
         child: Row(
@@ -221,6 +237,15 @@ class _ApptTile extends StatelessWidget {
                   Text(name, style: theme.textTheme.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
                   Text(details, style: theme.textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  if (note != null && note.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      '“$note”',
+                      style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.textPrimary, fontStyle: FontStyle.italic),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -228,7 +253,7 @@ class _ApptTile extends StatelessWidget {
             if (canJoin)
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14)),
-                onPressed: () => context.go('/sessions/${appt['id']}/host'),
+                onPressed: () => context.push('/sessions/${appt['id']}/host'),
                 icon: const Icon(Icons.videocam_rounded, size: 18),
                 label: Text(tr('Join')),
               )

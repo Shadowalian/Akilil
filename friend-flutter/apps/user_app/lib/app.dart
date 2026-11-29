@@ -65,6 +65,8 @@ class _AppLockWrapper extends ConsumerStatefulWidget {
 
 class _AppLockWrapperState extends ConsumerState<_AppLockWrapper>
     with WidgetsBindingObserver {
+  static final _inCall = RegExp(r'^/(appointments/\d+/room|live/\d|groups/meetings/\d)');
+
   @override
   void initState() {
     super.initState();
@@ -82,10 +84,18 @@ class _AppLockWrapperState extends ConsumerState<_AppLockWrapper>
     final isLoggedIn = ref.read(authControllerProvider).isAuthenticated == true;
     if (!isLoggedIn) return; // don't lock on the auth screens
 
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      // Auto-lock the moment the user leaves the app
-      ref.read(appLockProvider.notifier).lock();
+    final lock = ref.read(appLockProvider.notifier);
+    // A video session or live room hands the screen to the camera, picture-
+    // in-picture or a headset; that is not leaving Akilil.
+    final location = ref.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
+    if (_inCall.hasMatch(location)) {
+      lock.cancelPending();
+      return;
+    }
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      lock.backgrounded();
+    } else if (state == AppLifecycleState.resumed) {
+      lock.resumed();
     }
   }
 

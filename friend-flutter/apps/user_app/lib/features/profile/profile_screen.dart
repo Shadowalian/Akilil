@@ -42,10 +42,16 @@ class ProfileScreen extends ConsumerWidget {
       if (context.mounted) context.go(AppRoutes.login);
     }
 
-    return FriendTabScaffold(
-      body: ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 24, FriendLayout.horizontal, 40),
+    // Scrolls across the full width (not just the centred column), with the
+    // platform's own scroll feel, and keeps its place when you come back.
+    final side = ((MediaQuery.sizeOf(context).width - FriendLayout.maxContentWidth) / 2)
+        .clamp(FriendLayout.horizontal, double.infinity)
+        .toDouble();
+    return Scrollbar(
+      child: ListView(
+        key: const PageStorageKey('profile-menu'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(side, 24, side, FriendLayout.dockClearance + 24),
         children: [
           Row(
             children: [
@@ -77,43 +83,43 @@ class ProfileScreen extends ConsumerWidget {
           _Group(
             label: tr('Your care'),
             children: [
-              FriendMenuTile(icon: Icons.event_outlined, title: s.sessions, onTap: () => context.go(AppRoutes.appts)),
+              FriendMenuTile(icon: Icons.event_outlined, title: s.sessions, onTap: () => context.push(AppRoutes.appts)),
               FriendMenuTile(
                 icon: Icons.family_restroom_rounded,
                 title: tr('Family'),
                 subtitle: tr('Children you book for, session invitations'),
-                onTap: () => context.go(AppRoutes.family),
+                onTap: () => context.push(AppRoutes.family),
               ),
               FriendMenuTile(
                 icon: Icons.shield_outlined,
                 title: tr('Safety plan'),
                 subtitle: tr('My personalised crisis action plan'),
-                onTap: () => context.go(AppRoutes.safetyPlan),
+                onTap: () => context.push(AppRoutes.safetyPlan),
               ),
               FriendMenuTile(
                 icon: Icons.support_rounded,
                 title: tr('Crisis resources'),
                 subtitle: tr('Hotlines and immediate support'),
-                onTap: () => context.go(AppRoutes.crisis),
+                onTap: () => context.push(AppRoutes.crisis),
               ),
             ],
           ),
           _Group(
             label: tr('Tools'),
             children: [
-              FriendMenuTile(icon: Icons.menu_book_outlined, title: s.journal, subtitle: s.privateNotes, onTap: () => context.go(AppRoutes.journalList)),
-              FriendMenuTile(icon: Icons.flag_outlined, title: s.goalsHabits, onTap: () => context.go(AppRoutes.goals)),
+              FriendMenuTile(icon: Icons.menu_book_outlined, title: s.journal, subtitle: s.privateNotes, onTap: () => context.push(AppRoutes.journalList)),
+              FriendMenuTile(icon: Icons.flag_outlined, title: s.goalsHabits, onTap: () => context.push(AppRoutes.goals)),
               FriendMenuTile(
                 icon: Icons.edit_note_rounded,
                 title: tr('Worksheets'),
                 subtitle: tr('CBT, DBT & mindfulness exercises'),
-                onTap: () => context.go(AppRoutes.worksheets),
+                onTap: () => context.push(AppRoutes.worksheets),
               ),
               FriendMenuTile(
                 icon: Icons.fact_check_outlined,
                 title: tr('Check-ins'),
                 subtitle: tr('PHQ-9 & GAD-7 self-checks'),
-                onTap: () => context.go(AppRoutes.assessments),
+                onTap: () => context.push(AppRoutes.assessments),
               ),
             ],
           ),
@@ -124,43 +130,43 @@ class ProfileScreen extends ConsumerWidget {
                 icon: Icons.groups_2_outlined,
                 title: tr('Group therapy'),
                 subtitle: tr('Join open listening circles'),
-                onTap: () => context.go(AppRoutes.groups),
+                onTap: () => context.push(AppRoutes.groups),
               ),
               FriendMenuTile(
                 icon: Icons.sensors_rounded,
                 title: tr('Live'),
                 subtitle: tr('Spiritual reflections and cook-alongs'),
-                onTap: () => context.go(AppRoutes.live),
+                onTap: () => context.push(AppRoutes.live),
               ),
-              FriendMenuTile(icon: Icons.forum_outlined, title: s.community, subtitle: s.circlesVents, onTap: () => context.go(AppRoutes.community)),
+              FriendMenuTile(icon: Icons.forum_outlined, title: s.community, subtitle: s.circlesVents, onTap: () => context.push(AppRoutes.community)),
             ],
           ),
           _Group(
             label: s.account,
             children: [
-              FriendMenuTile(icon: Icons.account_balance_wallet_outlined, title: s.wallet, subtitle: s.walletSubtitle, onTap: () => context.go(AppRoutes.wallet)),
+              FriendMenuTile(icon: Icons.account_balance_wallet_outlined, title: s.wallet, subtitle: s.walletSubtitle, onTap: () => context.push(AppRoutes.wallet)),
               FriendMenuTile(
                 icon: Icons.receipt_long_outlined,
                 title: tr('Pricing & refunds'),
                 subtitle: tr('How sessions, classes and gifts are charged'),
-                onTap: () => context.go(AppRoutes.subscription),
+                onTap: () => context.push(AppRoutes.subscription),
               ),
               FriendMenuTile(
                 icon: Icons.swap_horiz_rounded,
                 title: tr('Switch professional'),
                 subtitle: tr('Find a better match for your needs'),
-                onTap: () => context.go(AppRoutes.switchTherapist),
+                onTap: () => context.push(AppRoutes.switchTherapist),
               ),
               FriendMenuTile(
                 icon: Icons.lock_outline_rounded,
                 title: s.twoFactor,
                 subtitle: user?.totpConfirmed == true ? s.enabled : s.recommended,
-                onTap: () => context.go(AppRoutes.setup2fa),
+                onTap: () => context.push(AppRoutes.setup2fa),
               ),
               FriendMenuTile(
                 icon: Icons.notifications_none_rounded,
                 title: tr('Notifications'),
-                onTap: () => context.go(AppRoutes.notifications),
+                onTap: () => context.push(AppRoutes.notifications),
               ),
               FriendMenuTile(
                 icon: Icons.translate_rounded,
@@ -171,7 +177,7 @@ class ProfileScreen extends ConsumerWidget {
                 icon: Icons.settings_outlined,
                 title: tr('Settings'),
                 subtitle: tr('Privacy, preferences and more'),
-                onTap: () => context.go(AppRoutes.settings),
+                onTap: () => context.push(AppRoutes.settings),
               ),
             ],
           ),

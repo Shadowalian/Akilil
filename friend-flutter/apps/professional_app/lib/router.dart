@@ -10,6 +10,8 @@ import 'features/sessions/sessions_screen.dart';
 import 'features/sessions/session_host_screen.dart';
 import 'features/availability/availability_screen.dart';
 import 'features/clients/clients_screen.dart';
+import 'features/messaging/conversation_screen.dart';
+import 'features/messaging/conversations_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/post_session/post_session_notes_screen.dart';
 import 'features/earnings/earnings_screen.dart';
@@ -114,6 +116,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           ]),
           GoRoute(path: '/care-settings', builder: (_, __) => const CareSettingsScreen()),
           GoRoute(path: AppRoutes.clients,  builder: (_, __) => const ClientsScreen()),
+          GoRoute(path: '/messages', builder: (_, __) => const ProConversationsScreen(), routes: [
+            GoRoute(path: ':id', builder: (_, s) => ConversationScreen(conversationId: s.pathParameters['id']!)),
+          ]),
           GoRoute(path: AppRoutes.earnings, builder: (_, __) => const EarningsScreen()),
           GoRoute(path: AppRoutes.profile,  builder: (_, __) => const ProfileScreen()),
         ],

@@ -6,7 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Tracks whether the app is currently locked (requires re-auth).
 ///
-/// Locking happens automatically when the app enters the background.
+/// The lock is opt-in (Settings → App lock). When on, Akilil locks only
+/// after it has been in the background longer than the chosen grace period,
+/// so answering a message or a permission prompt does not lock you out.
+/// It never locks during a video session or a live room.
 /// Unlock happens via biometric (Face ID / fingerprint) or password re-entry.
 class AppLockController extends StateNotifier<bool> {
   AppLockController() : super(false) {
@@ -22,10 +25,18 @@ class AppLockController extends StateNotifier<bool> {
   bool _biometricsAvailable = false;
   bool get biometricsAvailable => _biometricsAvailable;
 
-  bool _biometricEnabled = true;
+  bool _biometricEnabled = false;
   bool get biometricEnabled => _biometricEnabled;
 
-  static const _kPrefBioEnabled = 'biometric_lock_enabled';
+  /// How long Akilil can sit in the background before it asks again.
+  Duration _lockAfter = const Duration(minutes: 5);
+  Duration get lockAfter => _lockAfter;
+  static const lockAfterChoices = [Duration.zero, Duration(minutes: 1), Duration(minutes: 5), Duration(minutes: 15)];
+
+  DateTime? _backgroundedAt;
+
+  static const _kPrefBioEnabled = 'biometric_lock_enabled_v2';
+  static const _kPrefLockAfter = 'app_lock_after_seconds';
   static const _kSecBioEmail = 'akilil_bio_email';
   static const _kSecBioPassword = 'akilil_bio_password';
 
@@ -40,9 +51,10 @@ class AppLockController extends StateNotifier<bool> {
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      _biometricEnabled = prefs.getBool(_kPrefBioEnabled) ?? true;
+      _biometricEnabled = prefs.getBool(_kPrefBioEnabled) ?? false;
+      _lockAfter = Duration(seconds: prefs.getInt(_kPrefLockAfter) ?? 300);
     } catch (_) {
-      _biometricEnabled = true;
+      _biometricEnabled = false;
     }
 
     _initialized = true;
@@ -54,10 +66,29 @@ class AppLockController extends StateNotifier<bool> {
     }
   }
 
-  /// Called when app goes to background — locks the session immediately.
-  void lock() {
-    if (state) return; // already locked
-    state = true;
+  /// The app went to the background: start the grace period.
+  void backgrounded() {
+    _backgroundedAt ??= DateTime.now();
+  }
+
+  /// The app came back. Lock only if the lock is on and the grace period
+  /// has passed.
+  void resumed() {
+    final since = _backgroundedAt;
+    _backgroundedAt = null;
+    if (since == null || state || !_biometricEnabled) return;
+    if (DateTime.now().difference(since) >= _lockAfter) state = true;
+  }
+
+  /// Forget a pending background timer (a call or live room started).
+  void cancelPending() => _backgroundedAt = null;
+
+  Future<void> setLockAfter(Duration value) async {
+    _lockAfter = value;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_kPrefLockAfter, value.inSeconds);
+    } catch (_) {}
   }
 
   /// Attempt biometric unlock. Returns true if successful.

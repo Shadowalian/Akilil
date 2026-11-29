@@ -71,7 +71,7 @@ class TherapyGroupController extends Controller
             'description' => ['nullable', 'string', 'max:5000'],
             'max_members' => ['nullable', 'integer', 'min:2', 'max:50'],
             'is_open' => ['nullable', 'boolean'],
-            'price_cents' => ['nullable', 'integer', 'min:0'],
+            'price_cents' => ['nullable', 'integer', 'min:0', 'max:'.(int) config('akilil.pricing.max_group_seat_cents')],
             'min_age' => ['nullable', 'integer', 'min:0', 'max:99'],
         ]);
 
@@ -127,7 +127,7 @@ class TherapyGroupController extends Controller
             'description' => ['nullable', 'string', 'max:5000'],
             'max_members' => ['sometimes', 'integer', 'min:2', 'max:50'],
             'is_open' => ['sometimes', 'boolean'],
-            'price_cents' => ['sometimes', 'integer', 'min:0'],
+            'price_cents' => ['sometimes', 'integer', 'min:0', 'max:'.(int) config('akilil.pricing.max_group_seat_cents')],
             'min_age' => ['sometimes', 'integer', 'min:0', 'max:99'],
         ]);
 

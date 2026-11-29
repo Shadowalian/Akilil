@@ -50,6 +50,12 @@ class PlatformSettings extends Page implements HasForms
         $percent = fn (string $key, string $label, int $max) => Forms\Components\TextInput::make($f($key))
             ->label($label)->numeric()->minValue(0)->maxValue($max)->suffix('%')->required();
 
+        // Stored in cents, edited in whole currency units.
+        $etb = fn (string $key, string $label) => Forms\Components\TextInput::make($f($key))
+            ->label($label)->numeric()->minValue(0)->required()->suffix(config('akilil.currency'))
+            ->formatStateUsing(fn ($state) => $state !== null ? (int) $state / 100 : null)
+            ->dehydrateStateUsing(fn ($state) => (int) round(((float) $state) * 100));
+
         return $form->statePath('data')->schema([
             Forms\Components\Section::make('Akilil fee')
                 ->description('The share Akilil keeps from each payment. Changes apply to payments made from now on.')
@@ -58,6 +64,13 @@ class PlatformSettings extends Page implements HasForms
                     $percent('akilil.fees.session_percent', 'Sessions', 60),
                     $percent('akilil.fees.group_percent', 'Group seats', 60),
                     $percent('akilil.fees.gift_percent', 'Live gifts', 80),
+                ]),
+            Forms\Components\Section::make('Price ceiling')
+                ->description('The most a professional can charge. Existing prices above it stay until they next edit them.')
+                ->columns(2)
+                ->schema([
+                    $etb('akilil.pricing.max_session_cents', 'Per session (individual, couples, family)'),
+                    $etb('akilil.pricing.max_group_seat_cents', 'Per group seat'),
                 ]),
             Forms\Components\Section::make('Ages and timing')
                 ->columns(2)

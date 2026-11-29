@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:friend_professional/features/auth/app_lock_controller.dart';
 import 'package:friend_professional/l10n/tr.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -103,7 +104,13 @@ class ProfileScreen extends ConsumerWidget {
               ],
               const SizedBox(height: 28),
               group(tr('Your practice'), [
-                FriendMenuTile(icon: Icons.people_outline_rounded, title: tr('Clients'), onTap: () => context.go('/clients')),
+                FriendMenuTile(icon: Icons.people_outline_rounded, title: tr('Clients'), onTap: () => context.push('/clients')),
+                FriendMenuTile(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: tr('Messages'),
+                  subtitle: tr('Private threads with your clients'),
+                  onTap: () => context.push('/messages'),
+                ),
                 FriendMenuTile(
                   icon: Icons.edit_outlined,
                   title: tr('Practice profile'),
@@ -128,7 +135,7 @@ class ProfileScreen extends ConsumerWidget {
                   icon: Icons.payments_outlined,
                   title: tr('Earnings & payouts'),
                   subtitle: tr('What you earned and withdrawals'),
-                  onTap: () => context.go('/earnings'),
+                  onTap: () => context.push('/earnings'),
                 ),
               ]),
               group(tr('Account'), [
@@ -136,8 +143,9 @@ class ProfileScreen extends ConsumerWidget {
                   icon: Icons.lock_outline_rounded,
                   title: tr('Two-factor authentication'),
                   subtitle: user?.totpConfirmed == true ? tr('Enabled') : tr('Recommended'),
-                  onTap: () => context.go('/2fa-setup'),
+                  onTap: () => context.push('/2fa-setup'),
                 ),
+                const _AppLockTile(),
                 FriendMenuTile(icon: Icons.translate_rounded, title: tr('Language'), trailing: const ProLanguageSwitch()),
                 FriendMenuTile(
                   icon: Icons.mail_outline_rounded,
@@ -154,6 +162,44 @@ class ProfileScreen extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// Opt-in fingerprint/face lock, asked after 5 minutes away.
+class _AppLockTile extends ConsumerStatefulWidget {
+  const _AppLockTile();
+
+  @override
+  ConsumerState<_AppLockTile> createState() => _AppLockTileState();
+}
+
+class _AppLockTileState extends ConsumerState<_AppLockTile> {
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final lock = ref.read(appLockProvider.notifier);
+    lock.ensureInitialized().then((_) {
+      if (mounted) setState(() => _on = lock.biometricEnabled);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FriendMenuTile(
+      icon: Icons.fingerprint_rounded,
+      title: tr('App lock'),
+      subtitle: tr('Ask for your fingerprint after 5 minutes away'),
+      trailing: Switch(
+        value: _on,
+        onChanged: (v) {
+          setState(() => _on = v);
+          ref.read(appLockProvider.notifier).setBiometricEnabled(enabled: v);
+        },
       ),
     );
   }

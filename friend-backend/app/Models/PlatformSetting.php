@@ -25,6 +25,8 @@ class PlatformSetting extends Model
         'akilil.fees.group_percent'         => ['float', 0, 60],
         'akilil.fees.gift_percent'          => ['float', 0, 80],
         'akilil.cooking.min_lead_hours'     => ['int', 0, 168],
+        'akilil.pricing.max_session_cents'    => ['int', 10000, 10000000],
+        'akilil.pricing.max_group_seat_cents' => ['int', 0, 10000000],
         'akilil.live.viewer_min_age'        => ['int', 13, 21],
         'akilil.gifts.min_age'              => ['int', 13, 21],
         'akilil.teen_login_min_age'         => ['int', 10, 17],

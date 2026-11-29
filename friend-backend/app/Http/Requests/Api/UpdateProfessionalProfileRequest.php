@@ -13,7 +13,7 @@ class UpdateProfessionalProfileRequest extends FormRequest
         return [
             'bio'                      => ['sometimes', 'nullable', 'string', 'max:5000'],
             'experience_years'         => ['sometimes', 'integer', 'min:0', 'max:80'],
-            'hourly_rate_cents'        => ['sometimes', 'integer', 'min:0'],
+            'hourly_rate_cents'        => ['sometimes', 'integer', 'min:0', 'max:'.(int) config('akilil.pricing.max_session_cents')],
             'session_duration_minutes' => ['sometimes', 'integer', 'min:15', 'max:240'],
             'is_accepting_clients'     => ['sometimes', 'boolean'],
             'offers_free_listening'    => ['sometimes', 'boolean'],
@@ -22,10 +22,21 @@ class UpdateProfessionalProfileRequest extends FormRequest
             'care_formats.*'           => ['distinct', 'in:'.implode(',', config('akilil.care_formats'))],
             'age_groups'               => ['sometimes', 'array', 'min:1'],
             'age_groups.*'             => ['distinct', 'in:'.implode(',', array_keys(config('akilil.age_groups')))],
-            'couples_rate_cents'       => ['sometimes', 'nullable', 'integer', 'min:0'],
-            'family_rate_cents'        => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'couples_rate_cents'       => ['sometimes', 'nullable', 'integer', 'min:0', 'max:'.(int) config('akilil.pricing.max_session_cents')],
+            'family_rate_cents'        => ['sometimes', 'nullable', 'integer', 'min:0', 'max:'.(int) config('akilil.pricing.max_session_cents')],
             // Either a categories.id or a categories.slug — the controller resolves it.
             'category_id'              => ['sometimes', 'string'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        $cap = number_format(config('akilil.pricing.max_session_cents') / 100).' '.config('akilil.currency');
+
+        return [
+            'hourly_rate_cents.max'  => "Akilil's limit is {$cap} per session.",
+            'couples_rate_cents.max' => "Akilil's limit is {$cap} per session.",
+            'family_rate_cents.max'  => "Akilil's limit is {$cap} per session.",
         ];
     }
 

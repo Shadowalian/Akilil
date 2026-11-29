@@ -1,5 +1,5 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:friend_professional/features/messaging/conversations_screen.dart';
 import 'package:friend_professional/l10n/tr.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -57,6 +57,22 @@ final _clientDossierProvider = FutureProvider.autoDispose
 
 /// A client's record: who they are, what they shared, your session notes,
 /// action items and their safety plan. Private to the professional.
+/// "Tue 3 Dec · Couples · Video": what a booking was, for the note above it.
+String _bookingLabel(Map<String, dynamic> a) {
+  final when = DateTime.tryParse(a['scheduled_at'] as String? ?? '')?.toLocal();
+  final format = switch (a['care_format']) {
+    'couples' => tr('Couples'),
+    'family' => tr('Family'),
+    'child' || 'teen' => trx('For ${(a['dependent'] as Map?)?['name'] ?? 'a child'}', 'ለ${(a['dependent'] as Map?)?['name'] ?? 'ልጅ'}'),
+    _ => tr('Individual'),
+  };
+  return [
+    if (when != null) trDate('EEE d MMM', when),
+    format,
+    if (a['recipe'] is Map) '${(a['recipe'] as Map)['title']}',
+  ].join(' · ');
+}
+
 class ClientDetailScreen extends ConsumerStatefulWidget {
   const ClientDetailScreen({super.key, required this.user, required this.sessionCount, this.lastSessionAt});
 
@@ -74,23 +90,15 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
 
   int? get _clientId => (widget.user['id'] as num?)?.toInt();
 
+  /// Opens the private thread with this client (creating it the first time).
   Future<void> _message() async {
     final id = _clientId;
     if (id == null) return;
     setState(() => _busy = true);
-    var message = tr('Conversation ready in Messages.');
-    try {
-      await ref.read(dioProvider).post('/conversations', data: {'participant_user_id': id});
-    } on DioException catch (e) {
-      final data = e.response?.data;
-      message = data is Map && data['message'] is String ? data['message'] as String : tr("Couldn't open a conversation.");
-    } catch (_) {
-      message = tr("Couldn't open a conversation.");
-    }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    await openConversationWith(context, ref, id);
+    if (mounted) setState(() => _busy = false);
   }
+
 
   /// Notes belong to a session that has happened; never a future booking.
   void _addNote(List<Map<String, dynamic>> appts) {
@@ -138,7 +146,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                 final appts = (data['appointments'] as List).cast<Map<String, dynamic>>();
                 final notesMap = data['notes'] as Map<int, List<Map<String, dynamic>>>;
                 final latestNote = _latestNote(appts, notesMap);
-                final intake = appts.isNotEmpty ? (appts.last['client_note'] as String?)?.trim() : null;
+                final bookingNotes = appts.where((a) => (a['client_note'] as String?)?.trim().isNotEmpty == true).toList();
                 final first = appts.isNotEmpty ? DateTime.tryParse(appts.last['scheduled_at'] as String? ?? '')?.toLocal() : null;
                 final completed = appts.where((a) => a['status'] == 'completed').length;
 
@@ -175,12 +183,16 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              intake?.isNotEmpty == true ? intake! : tr('They have not left a note when booking.'),
-                              style: intake?.isNotEmpty == true
-                                  ? theme.textTheme.bodyMedium
-                                  : theme.textTheme.bodySmall,
-                            ),
+                            // Every note they left, newest first, with what that booking was.
+                            if (bookingNotes.isEmpty)
+                              Text(tr('They have not left a note when booking.'), style: theme.textTheme.bodySmall)
+                            else
+                              for (final (i, a) in bookingNotes.indexed) ...[
+                                if (i > 0) const SizedBox(height: 14),
+                                Text(_bookingLabel(a), style: theme.textTheme.labelMedium?.copyWith(color: FriendColors.textMuted)),
+                                const SizedBox(height: 4),
+                                Text((a['client_note'] as String).trim(), style: theme.textTheme.bodyMedium),
+                              ],
                             const Divider(height: 28),
                             Row(
                               children: [

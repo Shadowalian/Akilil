@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../groups/open_groups_strip.dart';
+
 import 'package:core/core.dart';
 
 import '../../l10n/app_locale.dart';
@@ -139,7 +141,7 @@ class ProfessionalDetailScreen extends ConsumerWidget {
             final verified = _isLicenseVerified(data);
             final city = (data['city'] as String?)?.trim();
             final priceMajor = (rateCents / 100).round();
-            void book() => context.go('/pros/$proId/book');
+            void book() => context.push('/pros/$proId/book');
 
             return Column(
               children: [
@@ -227,6 +229,12 @@ class ProfessionalDetailScreen extends ConsumerWidget {
                           FriendSectionLabel(tr('Languages')),
                           Text(languages.join(', '), style: theme.textTheme.bodyMedium),
                         ],
+                        if (data['user_id'] is num)
+                          OpenGroupsStrip(
+                            professionalUserId: (data['user_id'] as num).toInt(),
+                            title: trx('Groups with $name', 'ከ$name ጋር ያሉ ቡድኖች'),
+                            padding: const EdgeInsets.only(top: FriendLayout.sectionGap),
+                          ),
                         const SizedBox(height: FriendLayout.sectionGap),
                         FriendSectionLabel(s.nextAvailable),
                         slotsAsync.when(

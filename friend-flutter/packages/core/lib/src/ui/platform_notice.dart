@@ -8,16 +8,28 @@ import '../theme/design_tokens.dart';
 /// (GET /api/platform-status). Failing to load is not an error the person
 /// needs to see, so it resolves to "no notice".
 class PlatformStatus {
-  const PlatformStatus({this.notice, this.registrationsOpen = true, this.professionalSignupsOpen = true});
+  const PlatformStatus({
+    this.notice,
+    this.registrationsOpen = true,
+    this.professionalSignupsOpen = true,
+    this.maxSessionCents,
+    this.maxGroupSeatCents,
+  });
 
   final String? notice;
   final bool registrationsOpen;
   final bool professionalSignupsOpen;
 
+  /// The most a professional may charge, set by Akilil.
+  final int? maxSessionCents;
+  final int? maxGroupSeatCents;
+
   factory PlatformStatus.fromJson(Map<String, dynamic> j) => PlatformStatus(
         notice: (j['notice'] as String?)?.trim().isEmpty ?? true ? null : (j['notice'] as String).trim(),
         registrationsOpen: j['registrations_open'] != false,
         professionalSignupsOpen: j['professional_signups_open'] != false,
+        maxSessionCents: (j['max_session_cents'] as num?)?.toInt(),
+        maxGroupSeatCents: (j['max_group_seat_cents'] as num?)?.toInt(),
       );
 }
 

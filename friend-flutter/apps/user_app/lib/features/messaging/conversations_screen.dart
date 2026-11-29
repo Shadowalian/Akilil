@@ -74,7 +74,7 @@ class ConversationsScreen extends ConsumerWidget {
                   title: tr('No conversations yet'),
                   message: tr('Once you book a session you can message that professional here.'),
                   ctaLabel: tr('Find someone'),
-                  onCta: () => context.go('/'),
+                  onCta: () => context.push('/'),
                 ),
               for (final c in list) _ThreadTile(conversation: c, me: me),
               if (startable.isNotEmpty) ...[
