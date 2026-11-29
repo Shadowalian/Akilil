@@ -28,7 +28,14 @@ class AppointmentsScreen extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
             padding: const EdgeInsets.only(bottom: 32),
             children: [
-              const SizedBox(height: 16),
+              // Opened from Profile (not the tab bar): offer the way back.
+              if (Navigator.of(context).canPop())
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(FriendLayout.horizontal - 12, 8, 0, 0),
+                  child: Align(alignment: Alignment.centerLeft, child: FriendBackButton()),
+                )
+              else
+                const SizedBox(height: 16),
               FriendPageHeader(
                 eyebrow: '',
                 title: tr('Your sessions'),
