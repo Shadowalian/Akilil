@@ -25,6 +25,10 @@ class AppointmentResource extends JsonResource
             'professional_timezone'     => $this->professional_timezone,
             'refunded_cents'            => $this->refunded_cents ?? 0,
             'client_note'               => $this->client_note,
+            // The apps lock the Join button from this; the server enforces it.
+            'join_state'                => $this->resource->joinState(),
+            'join_opens_at'             => optional($this->resource->joinWindow()[0] ?? null)?->toIso8601String(),
+            'join_closes_at'            => optional($this->resource->joinWindow()[1] ?? null)?->toIso8601String(),
             'dependent' => $this->whenLoaded('dependent', fn () => $this->dependent ? [
                 'id'   => $this->dependent->id,
                 'name' => $this->dependent->name,

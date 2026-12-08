@@ -9,6 +9,7 @@
 /// just shows English until its line is added here.
 library;
 
+import 'package:core/core.dart' show eatWall;
 import 'package:intl/intl.dart';
 
 /// Set by the app whenever the language changes (see app.dart).
@@ -872,11 +873,16 @@ String trx(String en, String am) => trAmharic ? am : en;
 
 /// Dates in the reader's language (Amharic month and weekday names).
 /// Falls back to English formatting if Amharic date data isn't loaded.
+/// Formats an instant on Ethiopian time (see core `eatWall`), so every
+/// screen shows the same clock as the professional, whatever the phone's
+/// time zone. Plain dates (midnight values for calendars) keep their day.
 String trDate(String pattern, DateTime date) {
+  final isPlainDate = !date.isUtc && date.hour == 0 && date.minute == 0 && date.second == 0 && date.millisecond == 0;
+  final shown = isPlainDate ? DateTime.utc(date.year, date.month, date.day) : eatWall(date);
   if (trAmharic) {
     try {
-      return DateFormat(pattern, 'am').format(date);
+      return DateFormat(pattern, 'am').format(shown);
     } catch (_) {}
   }
-  return DateFormat(pattern).format(date);
+  return DateFormat(pattern).format(shown);
 }

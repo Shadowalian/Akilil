@@ -17,6 +17,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../util/eat_time.dart';
 import '../util/i18n.dart';
 
 class FriendColors {
@@ -273,7 +274,8 @@ class FriendGradients {
 class FriendGreeting {
   FriendGreeting._();
   static String headline() {
-    final h = DateTime.now().hour;
+    // Ethiopian time, like every other time in the apps.
+    final h = eatWall(DateTime.now()).hour;
     if (h < 12) return coreTr('Good morning');
     if (h < 17) return coreTr('Good afternoon');
     return coreTr('Good evening');

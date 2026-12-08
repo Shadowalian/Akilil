@@ -91,7 +91,13 @@ return [
      * (see jitsi/AKILIL.md).
      */
     'modes' => [
-        'consult' => [],
+        // One-to-one: connect the two people directly (peer to peer) when
+        // their networks allow it. Lower delay, and it does not depend on
+        // the video bridge's relay port being open.
+        'consult' => [
+            'p2p.enabled' => true,
+            'toolbarButtons' => ['microphone', 'camera', 'chat', 'hangup', 'settings', 'fullscreen'],
+        ],
 
         'group' => [
             'startWithAudioMuted' => true,

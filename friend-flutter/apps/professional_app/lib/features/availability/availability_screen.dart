@@ -429,12 +429,9 @@ class _BlocksList extends ConsumerWidget {
                         'reason': reasonCtrl.text.trim().isEmpty
                             ? null
                             : reasonCtrl.text.trim(),
-                        'start_at': DateTime(from.year, from.month, from.day)
-                            .toUtc()
-                            .toIso8601String(),
-                        'end_at': DateTime(to.year, to.month, to.day, 23, 59)
-                            .toUtc()
-                            .toIso8601String(),
+                        // Whole days on Ethiopian time.
+                        'start_at': eatInstant(DateTime.utc(from.year, from.month, from.day)).toIso8601String(),
+                        'end_at': eatInstant(DateTime.utc(to.year, to.month, to.day, 23, 59)).toIso8601String(),
                       });
                       onSaved();
                       if (ctx.mounted) Navigator.pop(sheetCtx);

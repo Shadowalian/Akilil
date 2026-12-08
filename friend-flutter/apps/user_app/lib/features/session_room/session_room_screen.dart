@@ -19,7 +19,8 @@ class SessionRoomScreen extends ConsumerStatefulWidget {
 
 class _SessionRoomScreenState extends ConsumerState<SessionRoomScreen> {
   bool _loading = true;
-  bool _admitted = false;
+  // Straight into the call after Join: no second waiting screen.
+  bool _admitted = true;
   String? _roomUrl;
   String? _jwt;
   String? _displayName;

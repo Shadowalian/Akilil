@@ -414,18 +414,26 @@ Future<int?> pickPublishedRecipe(BuildContext context, WidgetRef ref) async {
   );
 }
 
-/// Date + time picker returning a local DateTime.
+/// Date + time picker. What the professional picks is Ethiopian time
+/// (the clock clients see), returned as the real instant.
 Future<DateTime?> pickDateTime(BuildContext context, {required DateTime earliest}) async {
+  final first = eatWall(earliest);
+  final firstDay = DateTime(first.year, first.month, first.day);
   final date = await showDatePicker(
     context: context,
-    initialDate: earliest,
-    firstDate: earliest,
-    lastDate: earliest.add(const Duration(days: 120)),
+    initialDate: firstDay,
+    firstDate: firstDay,
+    lastDate: firstDay.add(const Duration(days: 120)),
+    helpText: trx('Date (Ethiopian time)', 'ቀን (የኢትዮጵያ ሰዓት)'),
   );
   if (date == null || !context.mounted) return null;
-  final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(earliest));
+  final time = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay(hour: first.hour, minute: first.minute),
+    helpText: trx('Time (Ethiopian time)', 'ሰዓት (የኢትዮጵያ ሰዓት)'),
+  );
   if (time == null) return null;
-  return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  return eatInstant(DateTime.utc(date.year, date.month, date.day, time.hour, time.minute));
 }
 
 /* ───────────────────────────── Going live ───────────────────────────── */

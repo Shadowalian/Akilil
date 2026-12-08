@@ -79,10 +79,19 @@ class ProfessionalProfile extends Model
         return $this->hasMany(RatingReview::class, 'professional_user_id', 'user_id');
     }
 
-    /** Formats this professional offers. Legacy rows offered individual sessions only. */
+    /**
+     * Formats this professional offers. Legacy rows offered individual
+     * sessions only. Anyone who sees adults always offers a one-to-one
+     * session, so a client is never forced into "book for a child".
+     */
     public function offeredCareFormats(): array
     {
-        return $this->care_formats ?: ['individual'];
+        $formats = $this->care_formats ?: ['individual'];
+        if (! in_array('individual', $formats, true) && $this->servesAgeGroup('adults')) {
+            array_unshift($formats, 'individual');
+        }
+
+        return array_values($formats);
     }
 
     /** Age groups this professional serves. Legacy rows served adults only. */

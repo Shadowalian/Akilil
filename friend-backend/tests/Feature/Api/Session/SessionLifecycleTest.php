@@ -55,6 +55,39 @@ class SessionLifecycleTest extends TestCase
         $this->assertDatabaseHas('call_sessions', ['appointment_id' => $this->appointment->id, 'status' => 'active']);
     }
 
+    public function test_a_session_that_has_passed_is_locked(): void
+    {
+        // Free sessions too: the old "free means always open" hole is closed.
+        $this->appointment->update(['scheduled_at' => now()->subHours(3), 'price_cents' => 0]);
+        $token = $this->client->createToken('test')->plainTextToken;
+
+        $this->withToken($token)->getJson('/api/appointments')
+            ->assertOk()->assertJsonPath('data.0.join_state', 'ended');
+        $this->withToken($token)->postJson("/api/appointments/{$this->appointment->id}/session/start")
+            ->assertStatus(422)->assertJsonValidationErrors('scheduled_at');
+        $this->assertDatabaseMissing('call_sessions', ['appointment_id' => $this->appointment->id]);
+    }
+
+    public function test_a_session_opens_fifteen_minutes_before(): void
+    {
+        $token = $this->client->createToken('test')->plainTextToken;
+
+        $this->appointment->update(['scheduled_at' => now()->addMinutes(40)]);
+        $this->withToken($token)->postJson("/api/appointments/{$this->appointment->id}/session/start")->assertStatus(422);
+
+        $this->appointment->update(['scheduled_at' => now()->addMinutes(10)]);
+        $this->withToken($token)->postJson("/api/appointments/{$this->appointment->id}/session/start")->assertOk();
+    }
+
+    public function test_join_works_after_the_call_record_was_soft_deleted(): void
+    {
+        $token = $this->client->createToken('test')->plainTextToken;
+        $this->withToken($token)->postJson("/api/appointments/{$this->appointment->id}/session/start")->assertOk();
+        \App\Models\CallSession::where('appointment_id', $this->appointment->id)->delete();
+
+        $this->withToken($token)->postJson("/api/appointments/{$this->appointment->id}/session/start")->assertOk();
+    }
+
     public function test_stranger_cannot_start_a_session(): void
     {
         $stranger = User::factory()->create(['role' => 'user']);

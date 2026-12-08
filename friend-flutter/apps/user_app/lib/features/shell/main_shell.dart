@@ -38,7 +38,6 @@ class MainShell extends ConsumerWidget {
     final s = ref.watch(stringsProvider);
     final location = GoRouterState.of(context).matchedLocation;
     final index = _indexFor(location);
-    final hideDock = _hideDock(location);
 
     final tabs = <FriendDockItem>[
       FriendDockItem(
@@ -80,12 +79,21 @@ class MainShell extends ConsumerWidget {
       child: Column(
         children: [
           Expanded(child: SafeArea(bottom: false, child: child)),
-          if (!hideDock)
-            FriendFloatingDock(
-              items: tabs,
-              selectedIndex: index,
-              onSelected: (i) => context.go(tabs[i].path),
-            ),
+          // Pages opened on top (a call, a booking) don't change the tab's
+          // location, so follow the router's top page to hide the dock.
+          ListenableBuilder(
+            listenable: GoRouter.of(context).routerDelegate,
+            builder: (context, _) {
+              final config = GoRouter.of(context).routerDelegate.currentConfiguration;
+              final top = config.isEmpty ? location : config.last.matchedLocation;
+              if (_hideDock(top) || _hideDock(location)) return const SizedBox.shrink();
+              return FriendFloatingDock(
+                items: tabs,
+                selectedIndex: index,
+                onSelected: (i) => context.go(tabs[i].path),
+              );
+            },
+          ),
         ],
       ),
     );

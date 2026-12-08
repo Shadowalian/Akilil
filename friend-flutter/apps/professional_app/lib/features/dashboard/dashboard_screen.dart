@@ -194,7 +194,7 @@ String _shortName(String full) {
 }
 
 String _greeting() {
-  final h = DateTime.now().hour;
+  final h = eatWall(DateTime.now()).hour;
   if (h < 12) return tr('Good morning');
   if (h < 17) return tr('Good afternoon');
   return tr('Good evening');
@@ -204,17 +204,20 @@ int _sessionsToday(List<Map<String, dynamic>> appts) {
   final now = DateTime.now();
   return appts.where((a) {
     if (a['status'] == 'cancelled') return false;
-    final when = DateTime.tryParse(a['scheduled_at'] as String? ?? '')?.toLocal();
-    return when != null && DateUtils.isSameDay(when, now);
+    // "Today" on Ethiopian time, the clock clients book on.
+    final when = DateTime.tryParse(a['scheduled_at'] as String? ?? '');
+    return when != null && DateUtils.isSameDay(eatWall(when), eatWall(now));
   }).length;
 }
 
 List<Map<String, dynamic>> _consultationQueue(List<Map<String, dynamic>> appts) {
-  final cutoff = DateTime.now().subtract(const Duration(minutes: 30));
+  // Upcoming or happening now; a session whose room has locked drops off.
   final list = appts.where((a) {
+    final state = a['join_state'] as String?;
+    if (state != null) return state == 'open' || state == 'early';
     if (a['status'] == 'cancelled') return false;
     final when = DateTime.tryParse(a['scheduled_at'] as String? ?? '');
-    return when != null && !when.isBefore(cutoff);
+    return when != null && !when.isBefore(DateTime.now().subtract(const Duration(minutes: 30)));
   }).toList()
     ..sort((a, b) => DateTime.parse(a['scheduled_at'] as String).compareTo(DateTime.parse(b['scheduled_at'] as String)));
   return list;
@@ -473,9 +476,13 @@ class _ActiveQueueCard extends StatelessWidget {
               Expanded(
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: FriendColors.aquaDeep),
-                  onPressed: () => onLaunchMeet(id),
-                  icon: const Icon(Icons.videocam_rounded, size: 18),
-                  label: Text(tr('Start')),
+                  // Opens 15 minutes before, like the client's Join.
+                  onPressed: (appt['join_state'] ?? 'open') == 'open' ? () => onLaunchMeet(id) : null,
+                  icon: Icon((appt['join_state'] ?? 'open') == 'open' ? Icons.videocam_rounded : Icons.lock_clock_outlined, size: 18),
+                  label: Text((appt['join_state'] ?? 'open') == 'open'
+                      ? tr('Start')
+                      : trx('Opens ${trDate('h:mm a', DateTime.tryParse(appt['join_opens_at'] as String? ?? '') ?? DateTime.now())}',
+                          '${trDate('h:mm a', DateTime.tryParse(appt['join_opens_at'] as String? ?? '') ?? DateTime.now())} ላይ ይከፈታል')),
                 ),
               ),
             ],
