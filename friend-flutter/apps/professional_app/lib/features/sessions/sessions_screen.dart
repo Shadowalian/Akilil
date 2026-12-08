@@ -178,16 +178,18 @@ class _ApptTile extends StatelessWidget {
     final name = guest['name'] as String? ?? tr('Guest');
     final status = appt['status'] as String? ?? 'pending';
     final kind = appt['kind'] as String? ?? 'scheduled';
-    final priceCents = (appt['price_cents'] as num?)?.toInt() ?? -1;
     final waiting = kind == 'listening_request' && status == 'pending';
-    // Mirrors the server's join window: 2 hours before until 2 hours after.
-    final minsUntil = startsAt.difference(DateTime.now()).inMinutes;
+    // The server decides: the room opens 15 minutes before and locks
+    // 15 minutes after the scheduled end.
     final duration = (appt['duration_minutes'] as num?)?.toInt() ?? 50;
-    final inWindow = priceCents == 0 || status == 'in_progress' || (minsUntil <= 120 && minsUntil >= -duration - 120);
-    final canJoin = joinable &&
-        !waiting &&
-        inWindow &&
-        (status == 'confirmed' || status == 'in_progress' || (status == 'pending' && priceCents == 0));
+    final joinState = appt['join_state'] as String? ??
+        (DateTime.now().isAfter(startsAt.add(Duration(minutes: duration + 15)))
+            ? 'ended'
+            : DateTime.now().isBefore(startsAt.subtract(const Duration(minutes: 15)))
+                ? 'early'
+                : 'open');
+    final inWindow = joinState == 'open';
+    final canJoin = joinable && !waiting && inWindow;
     final format = appt['care_format'] as String? ?? 'individual';
     final details = [
       trDate('EEE d MMM · h:mm a', startsAt.toLocal()),
@@ -206,6 +208,7 @@ class _ApptTile extends StatelessWidget {
     ].join(' · ');
     final note = (appt['client_note'] as String?)?.trim();
     final (label, color) = switch (status) {
+      'confirmed' || 'pending' when joinState == 'ended' => (tr('Ended'), FriendColors.textSecondary),
       'confirmed' when !inWindow => (tr('Upcoming'), FriendColors.success),
       'confirmed' => (tr('Confirmed'), FriendColors.success),
       'pending' => (tr('Pending'), FriendColors.warning),

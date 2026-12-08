@@ -38,18 +38,18 @@ class SessionController extends Controller
             ]);
         }
 
-        // Free / $0 sessions and listening skip the join window.
-        // Scheduled paid sessions: open 2h early, stay open 2h after end.
-        $isFreeTest = (int) ($appt->price_cents ?? 0) === 0
-            || ($appt->kind ?? '') === 'listening_request';
-        if ($appt->scheduled_at && ! $isFreeTest) {
-            $open = $appt->scheduled_at->copy()->subHours(2);
-            $close = $appt->scheduled_at->copy()->addMinutes(($appt->duration_minutes ?? 45) + 120);
-            if (now()->lt($open) || now()->gt($close)) {
-                throw ValidationException::withMessages([
-                    'scheduled_at' => ['Session is outside the join window. Come back closer to your appointment time.'],
-                ]);
-            }
+        // The room opens 15 minutes before and locks 15 minutes after the
+        // scheduled end, for every session (free ones too).
+        $state = $appt->joinState();
+        if ($state === 'early') {
+            throw ValidationException::withMessages([
+                'scheduled_at' => ['This session opens 15 minutes before it starts.'],
+            ]);
+        }
+        if ($state === 'ended') {
+            throw ValidationException::withMessages([
+                'scheduled_at' => ['This session has ended. Book a new one to talk again.'],
+            ]);
         }
 
         $user = $request->user();
@@ -72,7 +72,12 @@ class SessionController extends Controller
 
         $jitsi = null;
         $callSession = DB::transaction(function () use ($user, $appt, $isHost, &$jitsi) {
-            $existing = CallSession::where('appointment_id', $appt->id)->first();
+            // Include a soft-deleted record: there is one per booking (unique),
+            // so a new insert would fail. Bring it back instead.
+            $existing = CallSession::withTrashed()->where('appointment_id', $appt->id)->first();
+            if ($existing?->trashed()) {
+                $existing->restore();
+            }
 
             if ($existing && $existing->room_name && $existing->room_name !== 'pending') {
                 $jitsi = [
@@ -96,7 +101,7 @@ class SessionController extends Controller
             }
 
             $jitsi = $this->jitsi->authorize($appt, $user, $isHost);
-            $session = CallSession::updateOrCreate(
+            $session = CallSession::withTrashed()->updateOrCreate(
                 ['appointment_id' => $appt->id],
                 [
                     'started_at' => now(),

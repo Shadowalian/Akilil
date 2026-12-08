@@ -62,10 +62,11 @@ class _ProSummary {
 }
 
 class _BookingScreenState extends ConsumerState<BookingScreen> {
-  DateTime _selectedDate = DateTime(
-    DateTime.now().year,
-    DateTime.now().month,
-    DateTime.now().day,
+  // Days are Ethiopian calendar days (the professional's clock).
+  DateTime _selectedDate = DateTime.utc(
+    eatToday().year,
+    eatToday().month,
+    eatToday().day,
   );
   TimeOfDay _start = const TimeOfDay(hour: 10, minute: 0);
   TimeOfDay _end = const TimeOfDay(hour: 10, minute: 50);
@@ -201,12 +202,13 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
   void _applySlot(Map<String, dynamic> slot) {
     final utc = slot['start_at']?.toString();
-    final local = DateTime.tryParse(slot['start_local']?.toString() ?? '') ??
-        DateTime.tryParse(utc ?? '');
+    // Parsing "08:00+03:00" yields 05:00 UTC; read it back on Ethiopian time.
+    final parsed = DateTime.tryParse(utc ?? '') ?? DateTime.tryParse(slot['start_local']?.toString() ?? '');
     final duration = (slot['duration_minutes'] as num?)?.toInt() ??
         _pro?.sessionMinutes ??
         50;
-    if (local == null) return;
+    if (parsed == null) return;
+    final local = eatWall(parsed);
     setState(() {
       _selectedSlotUtc = utc;
       _start = TimeOfDay(hour: local.hour, minute: local.minute);
@@ -223,13 +225,13 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
   bool get _timesValid => _durationMinutes >= 15 && _durationMinutes <= 240;
 
-  DateTime get _localStart => DateTime(
+  DateTime get _localStart => eatInstant(DateTime.utc(
         _selectedDate.year,
         _selectedDate.month,
         _selectedDate.day,
         _start.hour,
         _start.minute,
-      );
+      ));
 
   String get _sessionType => switch (_mode) {
         _SessionMode.chat => 'chat',
@@ -434,6 +436,12 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       )
                     else
                       _TimeChips(slots: _daySlots, selectedUtc: _selectedSlotUtc, onSelectSlot: _applySlot),
+                    const SizedBox(height: 8),
+                    Text(
+                      trx('Times are Ethiopian time (EAT), the same clock your professional sees.',
+                          'ሰዓቶቹ በኢትዮጵያ ሰዓት ናቸው፤ ባለሙያዎ የሚያየው ሰዓት ነው።'),
+                      style: theme.textTheme.labelSmall,
+                    ),
                     const SizedBox(height: FriendLayout.sectionGap),
                     FriendSectionLabel(tr('Anything they should know?')),
                     TextField(
@@ -650,10 +658,7 @@ class _DayStrip extends StatefulWidget {
 }
 
 class _DayStripState extends State<_DayStrip> {
-  late final DateTime _today = () {
-    final n = DateTime.now();
-    return DateTime(n.year, n.month, n.day);
-  }();
+  late final DateTime _today = eatToday();
 
   @override
   Widget build(BuildContext context) {
@@ -747,8 +752,8 @@ class _TimeChips extends StatelessWidget {
   }
 
   String _slotLabel(Map<String, dynamic> slot) {
-    final local = DateTime.tryParse(slot['start_local']?.toString() ?? '');
-    return local != null ? trDate('h:mm a', local) : '—';
+    final at = DateTime.tryParse(slot['start_at']?.toString() ?? '') ?? DateTime.tryParse(slot['start_local']?.toString() ?? '');
+    return at != null ? trDate('h:mm a', at) : '—';
   }
 }
 
@@ -825,7 +830,7 @@ class _SummaryBlock extends StatelessWidget {
       _SessionMode.voice => modeVoice,
       _SessionMode.video => modeVideo,
     };
-    final dt = DateTime(date.year, date.month, date.day, start.hour, start.minute);
+    final dt = eatInstant(DateTime.utc(date.year, date.month, date.day, start.hour, start.minute));
     final whenLabel = hasTime ? '${trDate('EEE d MMM', dt)} · ${trDate('h:mm a', dt)}' : trDate('EEE d MMM', dt);
 
     return CandyCard(

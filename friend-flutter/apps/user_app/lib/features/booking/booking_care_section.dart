@@ -84,8 +84,12 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
   @override
   void initState() {
     super.initState();
+    // Start on "Just me". Booking for a child is something you choose,
+    // never the default (only a children-only professional starts there).
     if (!_formats.contains('individual') && _formats.isNotEmpty) {
-      _format = _offersMinors ? 'minor' : _formats.first;
+      _format = _formats.any((f) => f == 'couples' || f == 'family')
+          ? _formats.firstWhere((f) => f == 'couples' || f == 'family')
+          : 'minor';
     }
     _partnerName.addListener(_emit);
     _partnerEmail.addListener(_emit);
@@ -204,7 +208,9 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
       if (_formats.contains('individual')) (key: 'individual', label: tr('Just me'), icon: Icons.person_rounded),
       if (_formats.contains('couples')) (key: 'couples', label: tr('Me & my partner'), icon: Icons.favorite_rounded),
       if (_formats.contains('family')) (key: 'family', label: tr('My family'), icon: Icons.family_restroom_rounded),
-      if (_offersMinors) (key: 'minor', label: tr('My child'), icon: Icons.child_care_rounded),
+      // Only people who have added a child see this option.
+      if (_offersMinors && (_dependents.isNotEmpty || _format == 'minor'))
+        (key: 'minor', label: tr('My child'), icon: Icons.child_care_rounded),
     ];
     final showWho = options.length > 1 || _format != 'individual';
 

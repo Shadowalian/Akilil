@@ -1,3 +1,4 @@
+import 'package:core/core.dart' show eatWall;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -321,7 +322,7 @@ class S {
       _am ? 'ለ$days ቀናት በተከታታይ' : '$days-day streak';
 
   String greetingTime() {
-    final h = DateTime.now().hour;
+    final h = eatWall(DateTime.now()).hour;
     if (_am) {
       if (h < 12) return 'እንደምን አደሩ';
       if (h < 17) return 'እንደምን ዋሉ';

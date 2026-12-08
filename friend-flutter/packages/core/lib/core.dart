@@ -26,6 +26,7 @@ export 'src/jitsi/jitsi_session_view.dart';
 export 'src/jitsi/session_call_chrome.dart';
 export 'src/realtime/reverb_client.dart';
 export 'src/util/money.dart';
+export 'src/util/eat_time.dart';
 export 'src/live/live_models.dart';
 export 'src/live/live_feed_controller.dart';
 export 'src/live/gift_effects.dart';

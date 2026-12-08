@@ -371,7 +371,7 @@ class _JournalEntryTile extends StatelessWidget {
             decoration: BoxDecoration(color: FriendColors.recessed, borderRadius: BorderRadius.circular(FriendRadii.medium)),
             child: Column(
               children: [
-                Text(created != null ? '${created.toLocal().day}' : '—', style: theme.textTheme.titleMedium?.copyWith(fontFeatures: friendTabular)),
+                Text(created != null ? '${eatWall(created).day}' : '—', style: theme.textTheme.titleMedium?.copyWith(fontFeatures: friendTabular)),
                 Text(badge, style: theme.textTheme.labelSmall),
               ],
             ),

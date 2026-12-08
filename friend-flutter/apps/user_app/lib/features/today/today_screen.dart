@@ -7,6 +7,7 @@ import 'package:core/core.dart';
 
 import '../../l10n/app_locale.dart';
 import '../../router.dart';
+import '../booking/join_state.dart';
 import '../auth/auth_controller.dart';
 import '../brand/freud_art.dart';
 import '../discovery/pillar_provider.dart';
@@ -18,12 +19,13 @@ final _nextAppointmentProvider =
   final list = ((res.data?['data'] as List?) ?? const [])
       .cast<Map<String, dynamic>>();
 
-  final now = DateTime.now();
+  // Upcoming, or happening right now; anything whose room has locked is past.
   final upcoming = <(DateTime, Map<String, dynamic>)>[];
   for (final appt in list) {
-    if (appt['status'] == 'cancelled') continue;
+    final state = joinStateOf(appt);
+    if (state != JoinState.open && state != JoinState.early) continue;
     final when = DateTime.tryParse(appt['scheduled_at'] as String? ?? '');
-    if (when == null || when.isBefore(now)) continue;
+    if (when == null) continue;
     upcoming.add((when, appt));
   }
   upcoming.sort((a, b) => a.$1.compareTo(b.$1));
@@ -377,14 +379,12 @@ class _NextSessionHero extends ConsumerWidget {
 
         final when = DateTime.parse(appt['scheduled_at'] as String).toLocal();
         final proName = (appt['professional'] as Map<String, dynamic>?)?['name'] as String? ?? tr('Akilil');
-        final status = appt['status'] as String? ?? 'pending';
         final duration = appt['duration_minutes'] as int? ?? 45;
         final end = when.add(Duration(minutes: duration));
         final until = when.difference(DateTime.now());
-        final priceCents = (appt['price_cents'] as num?)?.toInt() ?? -1;
         final minsUntil = until.inMinutes;
-        final canJoin = (status == 'pending' || status == 'confirmed' || status == 'in_progress') &&
-            (priceCents == 0 || (minsUntil <= 15 && minsUntil >= -(duration + 30)));
+        final canJoin = joinStateOf(appt) == JoinState.open;
+        final opensAt = joinOpensAt(appt);
         final soon = minsUntil <= 15;
 
         return Column(
@@ -460,14 +460,23 @@ class _NextSessionHero extends ConsumerWidget {
                             foregroundColor: FriendColors.aquaDeep,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                           ),
-                          onPressed: () => context.push(
-                            canJoin ? '${AppRoutes.appts}/${appt['id']}/room' : '${AppRoutes.appts}/${appt['id']}/setup',
-                          ),
+                          // One tap straight into the call; locked until 15 min before.
+                          onPressed: canJoin ? () => context.push('${AppRoutes.appts}/${appt['id']}/room') : null,
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (canJoin) ...[const Icon(Icons.videocam_rounded, size: 18), const SizedBox(width: 6)],
-                              Flexible(child: Text(canJoin ? s.join : tr('Test camera'), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              Icon(canJoin ? Icons.videocam_rounded : Icons.lock_clock_outlined, size: 18),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  canJoin
+                                      ? s.join
+                                      : trx('Opens ${opensAt == null ? '' : trDate('h:mm a', opensAt)}',
+                                          '${opensAt == null ? '' : trDate('h:mm a', opensAt)} ላይ ይከፈታል'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ],
                           ),
                         ),
