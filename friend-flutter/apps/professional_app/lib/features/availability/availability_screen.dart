@@ -144,12 +144,15 @@ class _RulesList extends ConsumerWidget {
     );
   }
 
+  /// "09:00:00" from the server → "9:00 AM".
   static String _hhmm(Object? t) {
-    final v = '$t';
-    return v.length >= 5 ? v.substring(0, 5) : v;
+    final parts = '$t'.split(':');
+    final h = int.tryParse(parts.first);
+    final m = parts.length > 1 ? int.tryParse(parts[1]) : 0;
+    return h == null ? '$t' : time12(h, m ?? 0);
   }
 
-  /// Opens Monday to Saturday, 9:00–18:00, using the professional's own
+  /// Opens Monday to Saturday, 9:00 AM–6:00 PM, using the professional's own
   /// session length so back-to-back bookings never overlap.
   Future<void> _setTypicalHours(BuildContext context, WidgetRef ref, VoidCallback onSaved) async {
     final dio = ref.read(dioProvider);
@@ -162,7 +165,7 @@ class _RulesList extends ConsumerWidget {
           'end_time': '18:00',
           'slot_duration_minutes': minutes,
           'buffer_minutes': 10,
-          'timezone': 'Africa/Addis_Ababa',
+          'timezone': tzOffsetFor(),
           'is_active': true,
         });
       }
@@ -215,7 +218,7 @@ class _RulesList extends ConsumerWidget {
                           final t = await showTimePicker(context: ctx, initialTime: start);
                           if (t != null) setState(() => start = t);
                         },
-                        child: Text(trx('Start ${_fmt(start)}', 'መጀመሪያ ${_fmt(start)}')),
+                        child: Text(trx('Start ${time12(start.hour, start.minute)}', 'መጀመሪያ ${time12(start.hour, start.minute)}')),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -225,7 +228,7 @@ class _RulesList extends ConsumerWidget {
                           final t = await showTimePicker(context: ctx, initialTime: end);
                           if (t != null) setState(() => end = t);
                         },
-                        child: Text(trx('End ${_fmt(end)}', 'መጨረሻ ${_fmt(end)}')),
+                        child: Text(trx('End ${time12(end.hour, end.minute)}', 'መጨረሻ ${time12(end.hour, end.minute)}')),
                       ),
                     ),
                   ],
@@ -242,7 +245,7 @@ class _RulesList extends ConsumerWidget {
                         'end_time': _fmt(end),
                         'slot_duration_minutes': minutes,
                         'buffer_minutes': 10,
-                        'timezone': 'Africa/Addis_Ababa',
+                        'timezone': tzOffsetFor(),
                         'is_active': true,
                       });
                       onSaved();
@@ -265,6 +268,7 @@ class _RulesList extends ConsumerWidget {
     );
   }
 
+  /// 24-hour "HH:mm" is only for the server; people see [time12].
   String _fmt(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 }
@@ -429,9 +433,9 @@ class _BlocksList extends ConsumerWidget {
                         'reason': reasonCtrl.text.trim().isEmpty
                             ? null
                             : reasonCtrl.text.trim(),
-                        // Whole days on Ethiopian time.
-                        'start_at': eatInstant(DateTime.utc(from.year, from.month, from.day)).toIso8601String(),
-                        'end_at': eatInstant(DateTime.utc(to.year, to.month, to.day, 23, 59)).toIso8601String(),
+                        // Whole days on the professional's own clock.
+                        'start_at': DateTime(from.year, from.month, from.day).toUtc().toIso8601String(),
+                        'end_at': DateTime(to.year, to.month, to.day, 23, 59).toUtc().toIso8601String(),
                       });
                       onSaved();
                       if (ctx.mounted) Navigator.pop(sheetCtx);

@@ -40,12 +40,16 @@ class FriendApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: router,
-      builder: (context, child) => ColoredBox(
-        color: FriendColors.background,
-        // Re-key on language so every screen re-reads its copy.
-        child: KeyedSubtree(
-          key: ValueKey(lang),
-          child: _AppLockWrapper(child: child ?? const SizedBox.shrink()),
+      // 12-hour clock everywhere, time pickers included, whatever the phone is set to.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: false),
+        child: ColoredBox(
+          color: FriendColors.background,
+          // Re-key on language so every screen re-reads its copy.
+          child: KeyedSubtree(
+            key: ValueKey(lang),
+            child: _AppLockWrapper(child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
     );
@@ -65,7 +69,9 @@ class _AppLockWrapper extends ConsumerStatefulWidget {
 
 class _AppLockWrapperState extends ConsumerState<_AppLockWrapper>
     with WidgetsBindingObserver {
-  static final _inCall = RegExp(r'^/(appointments/\d+/room|live/\d|groups/meetings/\d)');
+  static final _inCall = RegExp(
+    r'^/(appointments/\d+/room|live/\d|groups/meetings/\d)',
+  );
 
   @override
   void initState() {
@@ -87,12 +93,18 @@ class _AppLockWrapperState extends ConsumerState<_AppLockWrapper>
     final lock = ref.read(appLockProvider.notifier);
     // A video session or live room hands the screen to the camera, picture-
     // in-picture or a headset; that is not leaving Akilil.
-    final location = ref.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
+    final location = ref
+        .read(routerProvider)
+        .routerDelegate
+        .currentConfiguration
+        .uri
+        .path;
     if (_inCall.hasMatch(location)) {
       lock.cancelPending();
       return;
     }
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       lock.backgrounded();
     } else if (state == AppLifecycleState.resumed) {
       lock.resumed();
@@ -102,8 +114,9 @@ class _AppLockWrapperState extends ConsumerState<_AppLockWrapper>
   @override
   Widget build(BuildContext context) {
     final isLocked = ref.watch(appLockProvider);
-    final isLoggedIn = ref.watch(authControllerProvider
-        .select((c) => c.isAuthenticated == true));
+    final isLoggedIn = ref.watch(
+      authControllerProvider.select((c) => c.isAuthenticated == true),
+    );
 
     return Stack(
       children: [

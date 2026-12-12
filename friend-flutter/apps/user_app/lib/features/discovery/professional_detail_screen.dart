@@ -11,7 +11,6 @@ import 'package:core/core.dart';
 
 import '../../l10n/app_locale.dart';
 
-const _eatTz = 'Africa/Addis_Ababa';
 
 final _proDetailProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, String>((ref, id) async {
@@ -27,12 +26,12 @@ final _proNextSlotsProvider = FutureProvider.autoDispose
   final found = <_SlotChipLabel>[];
 
   for (var offset = 0; offset < 14 && found.length < 8; offset++) {
-    final day = eatToday().add(Duration(days: offset));
+    final day = localToday().add(Duration(days: offset));
     final dateStr = DateFormat('yyyy-MM-dd').format(day);
     try {
       final res = await dio.get<Map<String, dynamic>>(
         '/professionals/$proId/available-slots',
-        queryParameters: {'date': dateStr, 'timezone': _eatTz},
+        queryParameters: {'date': dateStr, 'timezone': tzOffsetFor(day)},
       );
       final slots = (res.data?['slots'] as List?) ?? const [];
       for (final raw in slots) {

@@ -194,7 +194,7 @@ String _shortName(String full) {
 }
 
 String _greeting() {
-  final h = eatWall(DateTime.now()).hour;
+  final h = DateTime.now().hour;
   if (h < 12) return tr('Good morning');
   if (h < 17) return tr('Good afternoon');
   return tr('Good evening');
@@ -204,9 +204,8 @@ int _sessionsToday(List<Map<String, dynamic>> appts) {
   final now = DateTime.now();
   return appts.where((a) {
     if (a['status'] == 'cancelled') return false;
-    // "Today" on Ethiopian time, the clock clients book on.
-    final when = DateTime.tryParse(a['scheduled_at'] as String? ?? '');
-    return when != null && DateUtils.isSameDay(eatWall(when), eatWall(now));
+    final when = DateTime.tryParse(a['scheduled_at'] as String? ?? '')?.toLocal();
+    return when != null && DateUtils.isSameDay(when, now);
   }).length;
 }
 

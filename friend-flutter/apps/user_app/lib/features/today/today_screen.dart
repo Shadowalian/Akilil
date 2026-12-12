@@ -412,7 +412,7 @@ class _NextSessionHero extends ConsumerWidget {
                             Text(proName, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
                             const SizedBox(height: 2),
                             Text(
-                              '${trDate('EEE d MMM', when)} · ${trDate('h:mm', when)}–${trDate('h:mm a', end)}',
+                              '${trDate('EEE d MMM', when)} · ${trDate('h:mm a', when)} – ${trDate('h:mm a', end)}',
                               style: theme.textTheme.bodySmall?.copyWith(color: Colors.white.withValues(alpha: 0.9), fontFeatures: friendTabular),
                             ),
                           ],

@@ -15,7 +15,7 @@ class StoreAppointmentRequest extends FormRequest
             'scheduled_at'         => ['required', 'date'],
             'duration_minutes'     => ['nullable', 'integer', 'min:15', 'max:240'],
             'session_type'         => ['nullable', 'in:video,voice,chat'],
-            'user_timezone'        => ['nullable', 'string', 'max:64', 'timezone:all'],
+            'user_timezone'        => ['nullable', 'string', 'max:64', new \App\Rules\TimezoneOrOffset()],
 
             // Who the session is for and how it is delivered.
             'care_format'          => ['nullable', 'in:'.implode(',', config('akilil.care_formats'))],
