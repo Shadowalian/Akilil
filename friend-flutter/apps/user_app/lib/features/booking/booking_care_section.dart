@@ -113,6 +113,9 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
       if (_offersMinors || _formats.contains('family')) {
         final res = await dio.get<Map<String, dynamic>>('/dependents');
         _dependents = ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        // One child who fits: pick them, one less tap.
+        final fits = _dependents.where(_servesDependent).toList();
+        if (_dependentId == null && fits.length == 1) _dependentId = (fits.first['id'] as num).toInt();
       }
       if (_requiresRecipe) {
         final res = await dio.get<Map<String, dynamic>>(
@@ -258,11 +261,26 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_dependents.isEmpty)
+        if (_dependents.isEmpty) ...[
           Text(
-            tr('Add your child to your account first. As their parent or guardian you book and pay; they join the session with you.'),
+            _formats.contains('individual')
+                ? tr('Add your child to your account first. As their parent or guardian you book and pay; they join the session with you.')
+                : tr('This professional works with children and teens only. Add your child first, then come back to book.'),
             style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.textSecondary),
           ),
+          const SizedBox(height: 10),
+          // Add the child and come straight back here.
+          OutlinedButton.icon(
+            onPressed: () async {
+              await context.push('/family');
+              if (!mounted) return;
+              setState(() => _loading = true);
+              await _load();
+            },
+            icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+            label: Text(tr('Add a child')),
+          ),
+        ],
         for (final d in _dependents)
           Builder(builder: (context) {
             final id = (d['id'] as num).toInt();

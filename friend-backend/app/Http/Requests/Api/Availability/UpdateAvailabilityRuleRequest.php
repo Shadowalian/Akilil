@@ -16,7 +16,7 @@ class UpdateAvailabilityRuleRequest extends FormRequest
             'end_time'                => ['sometimes', 'date_format:H:i', 'after:start_time'],
             'slot_duration_minutes'   => ['sometimes', 'integer', 'min:15', 'max:240'],
             'buffer_minutes'          => ['sometimes', 'integer', 'min:0', 'max:120'],
-            'timezone'                => ['sometimes', 'string', 'max:64', 'timezone:all'],
+            'timezone'                => ['sometimes', 'string', 'max:64', new \App\Rules\TimezoneOrOffset()],
             'effective_from'          => ['sometimes', 'nullable', 'date'],
             'effective_until'         => ['sometimes', 'nullable', 'date', 'after_or_equal:effective_from'],
         ];

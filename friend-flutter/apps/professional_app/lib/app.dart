@@ -40,10 +40,17 @@ class FriendProApp extends ConsumerWidget {
       ],
       routerConfig: router,
       // Scaffolds are transparent by design; give every page the brand canvas.
-      builder: (context, child) => ColoredBox(
-        color: FriendColors.background,
-        child: _AppLockWrapper(
-          child: KeyedSubtree(key: ValueKey(lang), child: child ?? const SizedBox.shrink()),
+      // 12-hour clock everywhere, time pickers included, whatever the phone is set to.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: false),
+        child: ColoredBox(
+          color: FriendColors.background,
+          child: _AppLockWrapper(
+            child: KeyedSubtree(
+              key: ValueKey(lang),
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
         ),
       ),
     );
@@ -62,8 +69,9 @@ class _AppLockWrapper extends ConsumerStatefulWidget {
 
 class _AppLockWrapperState extends ConsumerState<_AppLockWrapper>
     with WidgetsBindingObserver {
-  static final _inCall = RegExp(r'^/(sessions/\d+/host|live/\d+/host|groups/meetings/\d+/host)');
-
+  static final _inCall = RegExp(
+    r'^/(sessions/\d+/host|live/\d+/host|groups/meetings/\d+/host)',
+  );
 
   @override
   void initState() {
@@ -84,12 +92,18 @@ class _AppLockWrapperState extends ConsumerState<_AppLockWrapper>
 
     final lock = ref.read(appLockProvider.notifier);
     // Hosting a session or a live stream is not leaving Akilil.
-    final location = ref.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
+    final location = ref
+        .read(routerProvider)
+        .routerDelegate
+        .currentConfiguration
+        .uri
+        .path;
     if (_inCall.hasMatch(location)) {
       lock.cancelPending();
       return;
     }
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       lock.backgrounded();
     } else if (state == AppLifecycleState.resumed) {
       lock.resumed();

@@ -11,7 +11,6 @@ import '../../l10n/app_locale.dart';
 import '../../router.dart';
 import 'booking_care_section.dart';
 
-const _eatTz = 'Africa/Addis_Ababa';
 
 
 final _bookingWalletProvider =
@@ -62,11 +61,11 @@ class _ProSummary {
 }
 
 class _BookingScreenState extends ConsumerState<BookingScreen> {
-  // Days are Ethiopian calendar days (the professional's clock).
-  DateTime _selectedDate = DateTime.utc(
-    eatToday().year,
-    eatToday().month,
-    eatToday().day,
+  // Days are the client's own calendar days.
+  DateTime _selectedDate = DateTime(
+    localToday().year,
+    localToday().month,
+    localToday().day,
   );
   TimeOfDay _start = const TimeOfDay(hour: 10, minute: 0);
   TimeOfDay _end = const TimeOfDay(hour: 10, minute: 50);
@@ -158,7 +157,8 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         '/professionals/${widget.proId}/available-slots',
         queryParameters: {
           'date': dateStr,
-          'timezone': _eatTz,
+          // Ask for this phone's day, so times line up with its clock.
+          'timezone': tzOffsetFor(_selectedDate),
           'duration_minutes': duration,
         },
       );
@@ -202,13 +202,13 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
   void _applySlot(Map<String, dynamic> slot) {
     final utc = slot['start_at']?.toString();
-    // Parsing "08:00+03:00" yields 05:00 UTC; read it back on Ethiopian time.
+    // Parsing "08:00+03:00" yields 05:00 UTC; show it on this phone's clock.
     final parsed = DateTime.tryParse(utc ?? '') ?? DateTime.tryParse(slot['start_local']?.toString() ?? '');
     final duration = (slot['duration_minutes'] as num?)?.toInt() ??
         _pro?.sessionMinutes ??
         50;
     if (parsed == null) return;
-    final local = eatWall(parsed);
+    final local = parsed.toLocal();
     setState(() {
       _selectedSlotUtc = utc;
       _start = TimeOfDay(hour: local.hour, minute: local.minute);
@@ -225,7 +225,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
   bool get _timesValid => _durationMinutes >= 15 && _durationMinutes <= 240;
 
-  DateTime get _localStart => eatInstant(DateTime.utc(
+  DateTime get _localStart => (DateTime(
         _selectedDate.year,
         _selectedDate.month,
         _selectedDate.day,
@@ -252,7 +252,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         'scheduled_at': scheduledAt,
         'duration_minutes': _durationMinutes,
         'session_type': _sessionType,
-        'user_timezone': _eatTz,
+        'user_timezone': tzOffsetFor(_selectedDate),
         ..._care.toPayload(),
         if (_note.text.trim().isNotEmpty) 'client_note': _note.text.trim(),
       });
@@ -438,8 +438,8 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       _TimeChips(slots: _daySlots, selectedUtc: _selectedSlotUtc, onSelectSlot: _applySlot),
                     const SizedBox(height: 8),
                     Text(
-                      trx('Times are Ethiopian time (EAT), the same clock your professional sees.',
-                          'ሰዓቶቹ በኢትዮጵያ ሰዓት ናቸው፤ ባለሙያዎ የሚያየው ሰዓት ነው።'),
+                      trx('Shown in your own time. Your professional sees the same session in theirs.',
+                          'በእርስዎ ሰዓት ነው የሚታየው። ባለሙያዎ ያንኑ ቆይታ በራሳቸው ሰዓት ያዩታል።'),
                       style: theme.textTheme.labelSmall,
                     ),
                     const SizedBox(height: FriendLayout.sectionGap),
@@ -658,7 +658,7 @@ class _DayStrip extends StatefulWidget {
 }
 
 class _DayStripState extends State<_DayStrip> {
-  late final DateTime _today = eatToday();
+  late final DateTime _today = localToday();
 
   @override
   Widget build(BuildContext context) {
@@ -830,7 +830,7 @@ class _SummaryBlock extends StatelessWidget {
       _SessionMode.voice => modeVoice,
       _SessionMode.video => modeVideo,
     };
-    final dt = eatInstant(DateTime.utc(date.year, date.month, date.day, start.hour, start.minute));
+    final dt = DateTime(date.year, date.month, date.day, start.hour, start.minute);
     final whenLabel = hasTime ? '${trDate('EEE d MMM', dt)} · ${trDate('h:mm a', dt)}' : trDate('EEE d MMM', dt);
 
     return CandyCard(

@@ -202,7 +202,7 @@ class _UpcomingCard extends ConsumerWidget {
                     Text(proName, style: theme.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 2),
                     Text(
-                      '${trDate('h:mm', scheduledAt)}–${trDate('h:mm a', end)}',
+                      '${trDate('h:mm a', scheduledAt)} – ${trDate('h:mm a', end)}',
                       style: theme.textTheme.bodySmall?.copyWith(fontFeatures: friendTabular),
                     ),
                     if (_careLine(appt) case final line?) ...[
@@ -274,7 +274,7 @@ class _DateBadge extends StatelessWidget {
       child: Column(
         children: [
           Text(trDate('MMM', date), style: theme.textTheme.labelSmall),
-          Text('${eatWall(date).day}', style: theme.textTheme.titleLarge?.copyWith(height: 1.1, fontFeatures: friendTabular)),
+          Text('${date.toLocal().day}', style: theme.textTheme.titleLarge?.copyWith(height: 1.1, fontFeatures: friendTabular)),
           Text(trDate('EEE', date), style: theme.textTheme.labelSmall),
         ],
       ),
