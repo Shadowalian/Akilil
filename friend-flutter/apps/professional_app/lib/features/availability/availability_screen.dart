@@ -96,7 +96,7 @@ class _RulesList extends ConsumerWidget {
                 icon: Icons.calendar_month_outlined,
                 title: tr('No weekly hours yet'),
                 message: tr('Clients can only book the hours you open here.'),
-                ctaLabel: tr('Use typical hours (Mon–Sat, 9:00–18:00)'),
+                ctaLabel: tr('Use typical hours (Mon–Sat, 9 AM – 6 PM)'),
                 onCta: () => _setTypicalHours(context, ref, onChanged),
               )
             : ListView(
@@ -137,7 +137,7 @@ class _RulesList extends ConsumerWidget {
               ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddRule(context, ref, onSaved: onChanged),
+        onPressed: () => _showAddRule(context, ref, onSaved: onChanged, existing: provider.valueOrNull ?? const []),
         icon: const Icon(Icons.add),
         label: Text(tr('Add hours')),
       ),
@@ -165,7 +165,7 @@ class _RulesList extends ConsumerWidget {
           'end_time': '18:00',
           'slot_duration_minutes': minutes,
           'buffer_minutes': 10,
-          'timezone': tzOffsetFor(),
+          'timezone': deviceTimeZone(),
           'is_active': true,
         });
       }
@@ -179,7 +179,12 @@ class _RulesList extends ConsumerWidget {
   String _weekdayName(int? w) =>
       [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')][(w ?? 1).clamp(1, 7) - 1];
 
-  void _showAddRule(BuildContext context, WidgetRef ref, {required VoidCallback onSaved}) {
+  void _showAddRule(
+    BuildContext context,
+    WidgetRef ref, {
+    required VoidCallback onSaved,
+    List<Map<String, dynamic>> existing = const [],
+  }) {
     int weekday = 1;
     TimeOfDay start = const TimeOfDay(hour: 9, minute: 0);
     TimeOfDay end = const TimeOfDay(hour: 17, minute: 0);
@@ -239,21 +244,37 @@ class _RulesList extends ConsumerWidget {
                     final dio = ref.read(dioProvider);
                     final minutes = await _sessionMinutes(ref);
                     try {
-                      await dio.post('/professional/availability/rules', data: {
+                      // A day that already has hours is changed, not doubled.
+                      final current = existing.where((r) => r['weekday'] == weekday).toList();
+                      final body = {
                         'weekday': weekday,
                         'start_time': _fmt(start),
                         'end_time': _fmt(end),
                         'slot_duration_minutes': minutes,
                         'buffer_minutes': 10,
-                        'timezone': tzOffsetFor(),
+                        'timezone': deviceTimeZone(),
                         'is_active': true,
-                      });
+                      };
+                      if (current.isEmpty) {
+                        await dio.post('/professional/availability/rules', data: body);
+                      } else {
+                        await dio.put('/professional/availability/rules/${current.first['id']}', data: body);
+                        for (final extra in current.skip(1)) {
+                          await dio.delete('/professional/availability/rules/${extra['id']}');
+                        }
+                      }
                       onSaved();
                       if (ctx.mounted) Navigator.pop(sheetCtx);
                     } on DioException catch (e) {
+                      // Shown above the sheet, so it can't be missed.
                       if (ctx.mounted) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          SnackBar(content: Text(_saveError(e))),
+                        await showDialog<void>(
+                          context: ctx,
+                          builder: (d) => AlertDialog(
+                            title: Text(tr("Couldn't save your hours")),
+                            content: Text(_saveError(e)),
+                            actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('OK')))],
+                          ),
                         );
                       }
                     }

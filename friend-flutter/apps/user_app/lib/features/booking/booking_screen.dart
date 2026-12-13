@@ -134,7 +134,8 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         final endM = 10 * 60 + minutes;
         _end = TimeOfDay(hour: endM ~/ 60, minute: endM % 60);
       });
-      await _loadSlotsForSelectedDay();
+      // Open on the first day that actually has times, not an empty one.
+      await _loadSlotsForSelectedDay(findNextOpenDay: true);
     } on DioException {
       if (!mounted) return;
       setState(() {
@@ -144,7 +145,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     }
   }
 
-  Future<void> _loadSlotsForSelectedDay() async {
+  Future<void> _loadSlotsForSelectedDay({bool findNextOpenDay = false, int tries = 0}) async {
     setState(() {
       _slotsLoading = true;
       _selectedSlotUtc = null;
@@ -158,13 +159,17 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         queryParameters: {
           'date': dateStr,
           // Ask for this phone's day, so times line up with its clock.
-          'timezone': tzOffsetFor(_selectedDate),
+          'timezone': deviceTimeZone(_selectedDate),
           'duration_minutes': duration,
         },
       );
       final slots = ((res.data?['slots'] as List?) ?? const [])
           .cast<Map<String, dynamic>>();
       if (!mounted) return;
+      if (slots.isEmpty && findNextOpenDay && tries < 13) {
+        setState(() => _selectedDate = _selectedDate.add(const Duration(days: 1)));
+        return _loadSlotsForSelectedDay(findNextOpenDay: true, tries: tries + 1);
+      }
       setState(() {
         _daySlots = slots;
         _slotsLoading = false;
@@ -252,7 +257,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         'scheduled_at': scheduledAt,
         'duration_minutes': _durationMinutes,
         'session_type': _sessionType,
-        'user_timezone': tzOffsetFor(_selectedDate),
+        'user_timezone': deviceTimeZone(_selectedDate),
         ..._care.toPayload(),
         if (_note.text.trim().isNotEmpty) 'client_note': _note.text.trim(),
       });
@@ -503,14 +508,26 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                 child: FriendContentWidth(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 12, FriendLayout.horizontal, 12),
-                    child: FriendGlowButton(
-                      expanded: true,
-                      busy: _busy,
-                      onPressed: canConfirm ? _book : null,
-                      label: canConfirm
-                          ? s.confirmAndPay(totalMajor)
-                          : _care.problem ?? (_selectedSlotUtc == null ? tr('Pick a time') : s.unavailable),
-                    ),
+                    child: Builder(builder: (context) {
+                      // Say what is missing before the tap, never after it.
+                      final balance = (walletAsync.valueOrNull?['balance_cents'] as num?)?.toInt();
+                      final short = canConfirm && balance != null && sessionCents > 0 && balance < sessionCents;
+                      return FriendGlowButton(
+                        expanded: true,
+                        busy: _busy,
+                        onPressed: !canConfirm
+                            ? null
+                            : short
+                                ? () => context.push(AppRoutes.wallet)
+                                : _book,
+                        label: !canConfirm
+                            ? _care.problem ?? (_selectedSlotUtc == null ? tr('Pick a time') : s.unavailable)
+                            : short
+                                ? trx('Add ${((sessionCents - balance) / 100).ceil()} ETB to your wallet to book',
+                                    'ለመያዝ ${((sessionCents - balance) / 100).ceil()} ብር ወደ ቦርሳዎ ያክሉ')
+                                : s.confirmAndPay(totalMajor),
+                      );
+                    }),
                   ),
                 ),
               ),

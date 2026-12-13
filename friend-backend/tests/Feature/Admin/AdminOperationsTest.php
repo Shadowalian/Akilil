@@ -167,4 +167,18 @@ class AdminOperationsTest extends TestCase
         $this->assertSame('[redacted]', $row->after['password']);
         $this->assertSame('[redacted]', $row->after['totp_secret']);
     }
+
+    public function test_admin_can_give_test_credit_to_several_accounts(): void
+    {
+        $this->actingAs($this->staff('admin'));
+        $a = User::factory()->create(['role' => 'user']);
+        $b = User::factory()->create(['role' => 'user']);
+
+        Livewire::test(ListUsers::class)
+            ->callTableBulkAction('credit_bulk', [$a, $b], ['amount' => 2000, 'reason' => 'Test credit'])
+            ->assertHasNoTableBulkActionErrors();
+
+        $this->assertSame(200000, Wallet::where('user_id', $a->id)->value('balance_cents'));
+        $this->assertSame(200000, Wallet::where('user_id', $b->id)->value('balance_cents'));
+    }
 }

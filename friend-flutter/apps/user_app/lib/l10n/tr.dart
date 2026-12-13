@@ -865,6 +865,7 @@ const Map<String, String> _am = {
   'Free': 'ነፃ',
   'Delete this?': 'ይህን ይሰርዙ?',
   'It is gone for good, for you too.': 'ለእርስዎም ጭምር እስከመጨረሻው ይጠፋል።',
+  'Press back again to exit': 'ለመውጣት እንደገና «ተመለስ»ን ይጫኑ',
 };
 
 /// For copy with values inside: `trx('$n sessions', '$n ቀጠሮዎች')`.

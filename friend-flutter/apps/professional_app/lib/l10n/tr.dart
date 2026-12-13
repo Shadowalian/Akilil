@@ -486,4 +486,8 @@ const Map<String, String> _am = {
   'A walk-in is a short, free, unscheduled chat with someone who needs to talk now. Turn on when you have time.': 'ድንገተኛ ቆይታ አሁኑኑ ማውራት ከሚፈልግ ሰው ጋር ያለ ቀጠሮ የሚደረግ አጭርና ነፃ ውይይት ነው። ጊዜ ሲኖርዎት ያብሩት።',
   'Going away, ill, or busy one afternoon? Add time off and clients cannot book you then, even inside your weekly hours. Sessions already booked are not cancelled.': 'ይጓዛሉ፣ ታመዋል ወይስ አንድ ከሰዓት ሥራ በዝቶብዎታል? የእረፍት ጊዜ ያክሉ፤ በሳምንታዊ ሰዓቶችዎ ውስጥም ቢሆን ደንበኞች በዚያ ጊዜ ሊይዙዎት አይችሉም። አስቀድመው የተያዙ ቆይታዎች አይሰረዙም።',
   'Clients cannot book you during these dates, even inside your weekly hours.': 'በሳምንታዊ ሰዓቶችዎ ውስጥም ቢሆን ደንበኞች በእነዚህ ቀናት ሊይዙዎት አይችሉም።',
+  'Press back again to exit': 'ለመውጣት እንደገና «ተመለስ»ን ይጫኑ',
+  "Couldn't save your hours": 'ሰዓቶችዎን ማስቀመጥ አልተቻለም',
+  'Use typical hours (Mon–Sat, 9 AM – 6 PM)': 'የተለመዱ ሰዓቶችን ተጠቀም (ሰኞ–ቅዳሜ፣ ከጠዋቱ 3 – ከቀኑ 12)',
+  'Starting now': 'አሁን ይጀምራል',
 };

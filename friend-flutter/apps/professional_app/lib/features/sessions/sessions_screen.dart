@@ -82,17 +82,21 @@ class SessionsScreen extends ConsumerWidget {
           final now = DateTime.now();
           bool isListening(Map a) => a['kind'] == 'listening_request' && a['status'] == 'pending';
           final listening = list.where(isListening).toList();
-          // Keep confirmed / in-progress visible even if older than 2h, so
-          // Join never disappears mid-call.
-          final upcoming = list.where((a) {
-            if (isListening(a)) return false;
+          DateTime whenOf(Map a) => DateTime.tryParse(a['scheduled_at'] as String? ?? '') ?? now;
+          // Upcoming = the room is open or will open. Everything whose room
+          // has locked (or that was cancelled/completed) is Past.
+          bool isUpcoming(Map a) {
+            final state = a['join_state'] as String?;
+            if (state != null) return state == 'open' || state == 'early';
             final status = a['status'] as String? ?? '';
             if (status == 'cancelled' || status == 'completed') return false;
-            if (status == 'confirmed' || status == 'in_progress') return true;
-            final s = DateTime.tryParse(a['scheduled_at'] as String? ?? '');
-            return s != null && s.isAfter(now.subtract(const Duration(hours: 2)));
-          }).toList();
-          final past = list.where((a) => a['status'] == 'completed' || a['status'] == 'cancelled').toList();
+            final minutes = (a['duration_minutes'] as num?)?.toInt() ?? 50;
+            return whenOf(a).add(Duration(minutes: minutes + 15)).isAfter(now);
+          }
+          final upcoming = list.where((a) => !isListening(a) && isUpcoming(a)).toList()
+            ..sort((a, b) => whenOf(a).compareTo(whenOf(b))); // soonest first
+          final past = list.where((a) => !isListening(a) && !isUpcoming(a)).toList()
+            ..sort((a, b) => whenOf(b).compareTo(whenOf(a))); // latest first
           final theme = Theme.of(context);
 
           return RefreshIndicator(
@@ -207,15 +211,16 @@ class _ApptTile extends StatelessWidget {
       },
     ].join(' · ');
     final note = (appt['client_note'] as String?)?.trim();
+    // One plain word for where the session stands.
     final (label, color) = switch (status) {
-      'confirmed' || 'pending' when joinState == 'ended' => (tr('Ended'), FriendColors.textSecondary),
-      'confirmed' when !inWindow => (tr('Upcoming'), FriendColors.success),
-      'confirmed' => (tr('Confirmed'), FriendColors.success),
-      'pending' => (tr('Pending'), FriendColors.warning),
-      'in_progress' => (tr('In progress'), FriendColors.live),
       'cancelled' => (tr('Cancelled'), FriendColors.error),
       'completed' => (tr('Completed'), FriendColors.textSecondary),
       'no_show' => (tr('No-show'), FriendColors.error),
+      _ when joinState == 'ended' => (tr('Ended'), FriendColors.textSecondary),
+      'in_progress' => (tr('In progress'), FriendColors.live),
+      _ when joinState == 'open' => (tr('Starting now'), FriendColors.live),
+      'pending' => (tr('Pending'), FriendColors.warning),
+      'confirmed' => (tr('Booked'), FriendColors.success),
       _ => (status, FriendColors.textSecondary),
     };
 

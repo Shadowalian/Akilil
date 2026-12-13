@@ -31,7 +31,7 @@ final _proNextSlotsProvider = FutureProvider.autoDispose
     try {
       final res = await dio.get<Map<String, dynamic>>(
         '/professionals/$proId/available-slots',
-        queryParameters: {'date': dateStr, 'timezone': tzOffsetFor(day)},
+        queryParameters: {'date': dateStr, 'timezone': deviceTimeZone(day)},
       );
       final slots = (res.data?['slots'] as List?) ?? const [];
       for (final raw in slots) {

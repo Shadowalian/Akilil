@@ -4,6 +4,8 @@
 /// viewer's Tuesday.
 library;
 
+import 'browser_tz.dart';
+
 /// Today's date on this phone, as a plain local date (midnight).
 DateTime localToday() {
   final n = DateTime.now();
@@ -19,6 +21,19 @@ String tzOffsetFor([DateTime? day]) {
   final sign = offset.isNegative ? '-' : '+';
   final mins = offset.inMinutes.abs();
   return '$sign${(mins ~/ 60).toString().padLeft(2, '0')}:${(mins % 60).toString().padLeft(2, '0')}';
+}
+
+/// The time zone to send the server, as a name every server version
+/// accepts: the browser's own zone on web ("Europe/London"); on phones the
+/// common zone for the offset (UTC+3 is Ethiopia's), else the offset itself.
+String deviceTimeZone([DateTime? day]) {
+  final named = browserTimeZone();
+  if (named != null) return named;
+  return switch (tzOffsetFor(day)) {
+    '+03:00' => 'Africa/Addis_Ababa',
+    '+00:00' => 'UTC',
+    final offset => offset,
+  };
 }
 
 /// A short name for the viewer's time zone: "EAT", or "GMT+3" when the

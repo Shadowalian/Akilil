@@ -40,26 +40,35 @@ class MainShell extends StatelessWidget {
         l.contains('/notes') ||
         l.contains('/room') ||
         RegExp(r'^/messages/\d').hasMatch(l);
-    return Material(
-      color: FriendColors.background,
-      child: Column(
-        children: [
-          Expanded(child: child),
-          // Pages opened on top (hosting a call) keep the tab's location,
-          // so follow the router's top page as well.
-          ListenableBuilder(
-            listenable: GoRouter.of(context).routerDelegate,
-            builder: (context, _) {
-              final config = GoRouter.of(context).routerDelegate.currentConfiguration;
-              final top = config.isEmpty ? location : config.last.matchedLocation;
-              if (hides(location) || hides(top)) return const SizedBox.shrink();
-              return ProStitchBottomNav(
-                selectedIndex: index,
-                onSelected: (i) => context.go(_tabs[i].path),
-              );
-            },
-          ),
-        ],
+    return DoubleBackToExit(
+      isHome: index == 0,
+      goHome: () => context.go('/'),
+      child: Material(
+        color: FriendColors.background,
+        child: Column(
+          children: [
+            Expanded(child: child),
+            // Pages opened on top (hosting a call) keep the tab's location,
+            // so follow the router's top page as well.
+            ListenableBuilder(
+              listenable: GoRouter.of(context).routerDelegate,
+              builder: (context, _) {
+                final config = GoRouter.of(
+                  context,
+                ).routerDelegate.currentConfiguration;
+                final top = config.isEmpty
+                    ? location
+                    : config.last.matchedLocation;
+                if (hides(location) || hides(top))
+                  return const SizedBox.shrink();
+                return ProStitchBottomNav(
+                  selectedIndex: index,
+                  onSelected: (i) => context.go(_tabs[i].path),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
