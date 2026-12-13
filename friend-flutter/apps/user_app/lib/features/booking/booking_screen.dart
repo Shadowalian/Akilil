@@ -11,7 +11,6 @@ import '../../l10n/app_locale.dart';
 import '../../router.dart';
 import 'booking_care_section.dart';
 
-const _eatTz = 'Africa/Addis_Ababa';
 
 
 final _bookingWalletProvider =
@@ -62,10 +61,11 @@ class _ProSummary {
 }
 
 class _BookingScreenState extends ConsumerState<BookingScreen> {
+  // Days are the client's own calendar days.
   DateTime _selectedDate = DateTime(
-    DateTime.now().year,
-    DateTime.now().month,
-    DateTime.now().day,
+    localToday().year,
+    localToday().month,
+    localToday().day,
   );
   TimeOfDay _start = const TimeOfDay(hour: 10, minute: 0);
   TimeOfDay _end = const TimeOfDay(hour: 10, minute: 50);
@@ -134,7 +134,8 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         final endM = 10 * 60 + minutes;
         _end = TimeOfDay(hour: endM ~/ 60, minute: endM % 60);
       });
-      await _loadSlotsForSelectedDay();
+      // Open on the first day that actually has times, not an empty one.
+      await _loadSlotsForSelectedDay(findNextOpenDay: true);
     } on DioException {
       if (!mounted) return;
       setState(() {
@@ -144,7 +145,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     }
   }
 
-  Future<void> _loadSlotsForSelectedDay() async {
+  Future<void> _loadSlotsForSelectedDay({bool findNextOpenDay = false, int tries = 0}) async {
     setState(() {
       _slotsLoading = true;
       _selectedSlotUtc = null;
@@ -157,13 +158,18 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         '/professionals/${widget.proId}/available-slots',
         queryParameters: {
           'date': dateStr,
-          'timezone': _eatTz,
+          // Ask for this phone's day, so times line up with its clock.
+          'timezone': deviceTimeZone(_selectedDate),
           'duration_minutes': duration,
         },
       );
       final slots = ((res.data?['slots'] as List?) ?? const [])
           .cast<Map<String, dynamic>>();
       if (!mounted) return;
+      if (slots.isEmpty && findNextOpenDay && tries < 13) {
+        setState(() => _selectedDate = _selectedDate.add(const Duration(days: 1)));
+        return _loadSlotsForSelectedDay(findNextOpenDay: true, tries: tries + 1);
+      }
       setState(() {
         _daySlots = slots;
         _slotsLoading = false;
@@ -201,12 +207,13 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
   void _applySlot(Map<String, dynamic> slot) {
     final utc = slot['start_at']?.toString();
-    final local = DateTime.tryParse(slot['start_local']?.toString() ?? '') ??
-        DateTime.tryParse(utc ?? '');
+    // Parsing "08:00+03:00" yields 05:00 UTC; show it on this phone's clock.
+    final parsed = DateTime.tryParse(utc ?? '') ?? DateTime.tryParse(slot['start_local']?.toString() ?? '');
     final duration = (slot['duration_minutes'] as num?)?.toInt() ??
         _pro?.sessionMinutes ??
         50;
-    if (local == null) return;
+    if (parsed == null) return;
+    final local = parsed.toLocal();
     setState(() {
       _selectedSlotUtc = utc;
       _start = TimeOfDay(hour: local.hour, minute: local.minute);
@@ -223,13 +230,13 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
   bool get _timesValid => _durationMinutes >= 15 && _durationMinutes <= 240;
 
-  DateTime get _localStart => DateTime(
+  DateTime get _localStart => (DateTime(
         _selectedDate.year,
         _selectedDate.month,
         _selectedDate.day,
         _start.hour,
         _start.minute,
-      );
+      ));
 
   String get _sessionType => switch (_mode) {
         _SessionMode.chat => 'chat',
@@ -250,7 +257,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         'scheduled_at': scheduledAt,
         'duration_minutes': _durationMinutes,
         'session_type': _sessionType,
-        'user_timezone': _eatTz,
+        'user_timezone': deviceTimeZone(_selectedDate),
         ..._care.toPayload(),
         if (_note.text.trim().isNotEmpty) 'client_note': _note.text.trim(),
       });
@@ -434,6 +441,12 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       )
                     else
                       _TimeChips(slots: _daySlots, selectedUtc: _selectedSlotUtc, onSelectSlot: _applySlot),
+                    const SizedBox(height: 8),
+                    Text(
+                      trx('Shown in your own time. Your professional sees the same session in theirs.',
+                          'በእርስዎ ሰዓት ነው የሚታየው። ባለሙያዎ ያንኑ ቆይታ በራሳቸው ሰዓት ያዩታል።'),
+                      style: theme.textTheme.labelSmall,
+                    ),
                     const SizedBox(height: FriendLayout.sectionGap),
                     FriendSectionLabel(tr('Anything they should know?')),
                     TextField(
@@ -495,14 +508,26 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                 child: FriendContentWidth(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 12, FriendLayout.horizontal, 12),
-                    child: FriendGlowButton(
-                      expanded: true,
-                      busy: _busy,
-                      onPressed: canConfirm ? _book : null,
-                      label: canConfirm
-                          ? s.confirmAndPay(totalMajor)
-                          : _care.problem ?? (_selectedSlotUtc == null ? tr('Pick a time') : s.unavailable),
-                    ),
+                    child: Builder(builder: (context) {
+                      // Say what is missing before the tap, never after it.
+                      final balance = (walletAsync.valueOrNull?['balance_cents'] as num?)?.toInt();
+                      final short = canConfirm && balance != null && sessionCents > 0 && balance < sessionCents;
+                      return FriendGlowButton(
+                        expanded: true,
+                        busy: _busy,
+                        onPressed: !canConfirm
+                            ? null
+                            : short
+                                ? () => context.push(AppRoutes.wallet)
+                                : _book,
+                        label: !canConfirm
+                            ? _care.problem ?? (_selectedSlotUtc == null ? tr('Pick a time') : s.unavailable)
+                            : short
+                                ? trx('Add ${((sessionCents - balance) / 100).ceil()} ETB to your wallet to book',
+                                    'ለመያዝ ${((sessionCents - balance) / 100).ceil()} ብር ወደ ቦርሳዎ ያክሉ')
+                                : s.confirmAndPay(totalMajor),
+                      );
+                    }),
                   ),
                 ),
               ),
@@ -650,10 +675,7 @@ class _DayStrip extends StatefulWidget {
 }
 
 class _DayStripState extends State<_DayStrip> {
-  late final DateTime _today = () {
-    final n = DateTime.now();
-    return DateTime(n.year, n.month, n.day);
-  }();
+  late final DateTime _today = localToday();
 
   @override
   Widget build(BuildContext context) {
@@ -747,8 +769,8 @@ class _TimeChips extends StatelessWidget {
   }
 
   String _slotLabel(Map<String, dynamic> slot) {
-    final local = DateTime.tryParse(slot['start_local']?.toString() ?? '');
-    return local != null ? trDate('h:mm a', local) : '—';
+    final at = DateTime.tryParse(slot['start_at']?.toString() ?? '') ?? DateTime.tryParse(slot['start_local']?.toString() ?? '');
+    return at != null ? trDate('h:mm a', at) : '—';
   }
 }
 

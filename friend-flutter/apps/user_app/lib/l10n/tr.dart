@@ -865,6 +865,7 @@ const Map<String, String> _am = {
   'Free': 'ነፃ',
   'Delete this?': 'ይህን ይሰርዙ?',
   'It is gone for good, for you too.': 'ለእርስዎም ጭምር እስከመጨረሻው ይጠፋል።',
+  'Press back again to exit': 'ለመውጣት እንደገና «ተመለስ»ን ይጫኑ',
 };
 
 /// For copy with values inside: `trx('$n sessions', '$n ቀጠሮዎች')`.
@@ -872,11 +873,14 @@ String trx(String en, String am) => trAmharic ? am : en;
 
 /// Dates in the reader's language (Amharic month and weekday names).
 /// Falls back to English formatting if Amharic date data isn't loaded.
+/// Formats a date on the viewer's own clock (their phone's time zone).
+/// Use 12-hour patterns ("h:mm a"): Akilil never shows 24-hour times.
 String trDate(String pattern, DateTime date) {
+  final shown = date.isUtc ? date.toLocal() : date;
   if (trAmharic) {
     try {
-      return DateFormat(pattern, 'am').format(date);
+      return DateFormat(pattern, 'am').format(shown);
     } catch (_) {}
   }
-  return DateFormat(pattern).format(date);
+  return DateFormat(pattern).format(shown);
 }

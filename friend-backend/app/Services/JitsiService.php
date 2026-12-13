@@ -50,10 +50,11 @@ class JitsiService
                     default => 'config.'.$k,
                 };
 
+                // Jitsi reads each value as JSON: text must be quoted.
                 return $key.'='.match (true) {
                     is_bool($v) => $v ? 'true' : 'false',
-                    is_array($v) => rawurlencode(json_encode($v)),
-                    default => (string) $v,
+                    is_int($v), is_float($v) => (string) $v,
+                    default => rawurlencode(json_encode($v)),
                 };
             })
             ->implode('&');

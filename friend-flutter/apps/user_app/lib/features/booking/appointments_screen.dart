@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:core/core.dart';
+import 'join_state.dart';
 
 final _appointmentsProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
@@ -28,7 +29,14 @@ class AppointmentsScreen extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
             padding: const EdgeInsets.only(bottom: 32),
             children: [
-              const SizedBox(height: 16),
+              // Opened from Profile (not the tab bar): offer the way back.
+              if (Navigator.of(context).canPop())
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(FriendLayout.horizontal - 12, 8, 0, 0),
+                  child: Align(alignment: Alignment.centerLeft, child: FriendBackButton()),
+                )
+              else
+                const SizedBox(height: 16),
               FriendPageHeader(
                 eyebrow: '',
                 title: tr('Your sessions'),
@@ -72,11 +80,12 @@ class AppointmentsScreen extends ConsumerWidget {
           final now = DateTime.now();
           DateTime whenOf(Map<String, dynamic> a) =>
               DateTime.tryParse(a['scheduled_at'] as String? ?? '')?.toLocal() ?? now;
+          // Once the room has locked, a session belongs to the past.
           bool isUpcoming(Map<String, dynamic> a) {
-            final status = a['status'] as String? ?? '';
-            if (status == 'cancelled' || status == 'completed') return false;
-            final duration = (a['duration_minutes'] as num?)?.toInt() ?? 45;
-            return whenOf(a).add(Duration(minutes: duration + 30)).isAfter(now);
+            final state = joinStateOf(a);
+            if (state == JoinState.open || state == JoinState.early) return true;
+            // A walk-in still waiting for the listener to accept.
+            return a['kind'] == 'listening_request' && a['status'] == 'pending' && whenOf(a).isAfter(now.subtract(const Duration(hours: 1)));
           }
 
           final upcoming = list.where(isUpcoming).toList()..sort((a, b) => whenOf(a).compareTo(whenOf(b)));
@@ -126,17 +135,7 @@ class AppointmentsScreen extends ConsumerWidget {
   }
 }
 
-bool _canJoin(Map<String, dynamic> appt) {
-  final scheduledAt = DateTime.parse(appt['scheduled_at'] as String).toLocal();
-  final status = appt['status'] as String? ?? 'pending';
-  final duration = (appt['duration_minutes'] as num?)?.toInt() ?? 45;
-  final minsUntil = scheduledAt.difference(DateTime.now()).inMinutes;
-  final priceCents = (appt['price_cents'] as num?)?.toInt() ?? -1;
-  final waiting = appt['kind'] == 'listening_request' && status == 'pending';
-  return !waiting &&
-      (status == 'pending' || status == 'confirmed' || status == 'in_progress') &&
-      (priceCents == 0 || (minsUntil <= 15 && minsUntil >= -(duration + 30)));
-}
+bool _canJoin(Map<String, dynamic> appt) => joinStateOf(appt) == JoinState.open;
 
 class _UpcomingCard extends ConsumerWidget {
   const _UpcomingCard({required this.appt, required this.featured});
@@ -181,7 +180,6 @@ class _UpcomingCard extends ConsumerWidget {
     final pro = appt['professional'] as Map<String, dynamic>?;
     final proName = '${pro?['name'] ?? tr('Listener')}';
     final duration = (appt['duration_minutes'] as num?)?.toInt() ?? 45;
-    final minsUntil = scheduledAt.difference(DateTime.now()).inMinutes;
     final waitingAccept = appt['kind'] == 'listening_request' && status == 'pending';
     final canJoin = _canJoin(appt);
     final end = scheduledAt.add(Duration(minutes: duration));
@@ -204,7 +202,7 @@ class _UpcomingCard extends ConsumerWidget {
                     Text(proName, style: theme.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 2),
                     Text(
-                      '${trDate('h:mm', scheduledAt)}–${trDate('h:mm a', end)}',
+                      '${trDate('h:mm a', scheduledAt)} – ${trDate('h:mm a', end)}',
                       style: theme.textTheme.bodySmall?.copyWith(fontFeatures: friendTabular),
                     ),
                     if (_careLine(appt) case final line?) ...[
@@ -222,27 +220,16 @@ class _UpcomingCard extends ConsumerWidget {
             _RecipeNudge(appt: appt),
           ],
           const SizedBox(height: 14),
-          if (featured || canJoin)
-            Row(
-              children: [
-                Expanded(
-                  child: FriendGlowButton(
-                    label: tr('Check camera'),
-                    secondary: true,
-                    expanded: true,
-                    onPressed: () => context.push('/appointments/$id/setup'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FriendGlowButton(
-                    label: canJoin ? tr('Join session') : tr('Waiting room'),
-                    icon: canJoin ? Icons.videocam_rounded : null,
-                    expanded: true,
-                    onPressed: waitingAccept ? null : () => context.push('/appointments/$id/room'),
-                  ),
-                ),
-              ],
+          // One tap straight into the call. Before it opens, a quiet lock.
+          if (canJoin)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: FriendGlowButton(
+                label: tr('Join session'),
+                icon: Icons.videocam_rounded,
+                expanded: true,
+                onPressed: () => context.push('/appointments/$id/room'),
+              ),
             ),
           Row(
             children: [
@@ -252,9 +239,8 @@ class _UpcomingCard extends ConsumerWidget {
                       ? tr('Waiting for the listener to accept.')
                       : canJoin
                           ? tr('You can join now.')
-                          : minsUntil > 15
-                              ? tr('Opens 15 min before')
-                              : tr('Join window closed'),
+                          : trx('Opens at ${trDate('h:mm a', joinOpensAt(appt) ?? scheduledAt)}, 15 min before',
+                              'ከ15 ደቂቃ በፊት፣ ${trDate('h:mm a', joinOpensAt(appt) ?? scheduledAt)} ላይ ይከፈታል'),
                   style: theme.textTheme.labelSmall,
                 ),
               ),
@@ -288,7 +274,7 @@ class _DateBadge extends StatelessWidget {
       child: Column(
         children: [
           Text(trDate('MMM', date), style: theme.textTheme.labelSmall),
-          Text('${date.day}', style: theme.textTheme.titleLarge?.copyWith(height: 1.1, fontFeatures: friendTabular)),
+          Text('${date.toLocal().day}', style: theme.textTheme.titleLarge?.copyWith(height: 1.1, fontFeatures: friendTabular)),
           Text(trDate('EEE', date), style: theme.textTheme.labelSmall),
         ],
       ),
@@ -321,7 +307,11 @@ class _PastRow extends StatelessWidget {
                 Text(proName, style: theme.textTheme.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 2),
                 Text(
-                  [trDate('EEE d MMM · h:mm a', scheduledAt), if (status == 'cancelled') tr('Cancelled')].join(' · '),
+                  [
+                    trDate('EEE d MMM · h:mm a', scheduledAt),
+                    if (status == 'cancelled') tr('Cancelled'),
+                    if (status != 'cancelled' && status != 'completed' && joinStateOf(appt) == JoinState.ended) tr('Ended'),
+                  ].join(' · '),
                   style: theme.textTheme.bodySmall,
                 ),
               ],

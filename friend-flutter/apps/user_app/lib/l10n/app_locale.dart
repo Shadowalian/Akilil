@@ -1,3 +1,4 @@
+import 'package:core/core.dart' show yourTimeZoneLabel;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -391,9 +392,10 @@ class S {
       : 'per $minutes-min session';
   String get bookASession =>
       _am ? 'ቀጠሮ ይያዙ' : 'Book a session';
+  /// Times are shown on the viewer's own clock.
   String get availableTimesEat => _am
-      ? 'ክፍት ሰዓቶች · በፈረንጅ አቆጣጠር (EAT)'
-      : 'Available times · East Africa Time';
+      ? 'ክፍት ሰዓቶች · በእርስዎ ሰዓት (${yourTimeZoneLabel()})'
+      : 'Available times · your time (${yourTimeZoneLabel()})';
   String confirmAndPay(int amount) => _am
       ? 'አረጋግጥ እና $amount ብር ይክፈሉ'
       : 'Confirm and pay $amount ETB';

@@ -7,6 +7,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/design_tokens.dart';
+import 'jitsi_web_frame.dart';
 import '../ui/akilil_stitch_widgets.dart';
 
 /// How a room behaves. The server already bakes the matching Jitsi config
@@ -26,19 +27,22 @@ enum JitsiRoomMode {
   broadcastView;
 
   static JitsiRoomMode fromApi(String? value) => switch (value) {
-        'group' => JitsiRoomMode.group,
-        'broadcast_host' => JitsiRoomMode.broadcastHost,
-        'broadcast_view' => JitsiRoomMode.broadcastView,
-        _ => JitsiRoomMode.consult,
-      };
+    'group' => JitsiRoomMode.group,
+    'broadcast_host' => JitsiRoomMode.broadcastHost,
+    'broadcast_view' => JitsiRoomMode.broadcastView,
+    _ => JitsiRoomMode.consult,
+  };
 
   bool get canPublish => this != JitsiRoomMode.broadcastView;
-  bool get isBroadcast => this == JitsiRoomMode.broadcastHost || this == JitsiRoomMode.broadcastView;
+  bool get isBroadcast =>
+      this == JitsiRoomMode.broadcastHost ||
+      this == JitsiRoomMode.broadcastView;
 }
 
-/// Akilil Meet host. Override per build:
-/// `--dart-define=AKILIL_MEET_HOST=meet.akilil.app`.
-const akililMeetHost = String.fromEnvironment('AKILIL_MEET_HOST', defaultValue: '13.140.131.249');
+/// Only for a test server without a real certificate:
+/// `--dart-define=AKILIL_MEET_ALLOW_SELF_SIGNED=true`. Release builds must
+/// use a video server with a valid certificate.
+const _allowSelfSigned = bool.fromEnvironment('AKILIL_MEET_ALLOW_SELF_SIGNED');
 
 /// In-app Akilil Meet room (self-hosted).
 ///
@@ -89,47 +93,19 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
   String? _error;
   var _left = false;
 
-  static const _akililHosts = {
-    '13.140.131.249',
-    'meet.akilil.app',
-  };
-
-  bool _isAkililHost(String host) =>
-      host == akililMeetHost || _akililHosts.contains(host) || host.contains('13.140.131.249');
+  /// The room's own host: the only place the in-app browser may go.
+  String get _roomHost => Uri.tryParse(widget.roomUrl.trim())?.host ?? '';
 
   Uri _buildUri() {
-    var rawUrl = widget.roomUrl.trim();
-
-    // Legacy public-meet URLs → Akilil Meet on our VPS.
-    rawUrl = rawUrl
-        .replaceAll('https://meet.ffmuc.net', 'https://13.140.131.249:8443')
-        .replaceAll('http://meet.ffmuc.net', 'https://13.140.131.249:8443')
-        .replaceAll('https://meet.jit.si', 'https://13.140.131.249:8443')
-        .replaceAll('http://meet.jit.si', 'https://13.140.131.249:8443')
-        .replaceAll('http://13.140.131.249:18080', 'https://13.140.131.249:8443')
-        .replaceAll('https://13.140.131.249:18080', 'https://13.140.131.249:8443')
-        .replaceAll('http://127.0.0.1:18080', 'https://13.140.131.249:8443')
-        .replaceAll('http://localhost:18080', 'https://13.140.131.249:8443');
-
-    if (rawUrl.startsWith('http://13.140.131.249')) {
-      rawUrl = rawUrl.replaceFirst('http://', 'https://');
-      if (!rawUrl.contains(':8443') && !rawUrl.contains(':443')) {
-        rawUrl = rawUrl.replaceFirst(
-          'https://13.140.131.249',
-          'https://13.140.131.249:8443',
-        );
-      }
-    }
-
+    // The server builds the room address; use it as it is.
+    final rawUrl = widget.roomUrl.trim();
     final parsed = Uri.parse(rawUrl);
     final query = Map<String, String>.from(parsed.queryParameters);
     if (widget.jwt != null && widget.jwt!.isNotEmpty) {
       query['jwt'] = widget.jwt!;
     }
 
-    var uri = parsed.replace(
-      queryParameters: query.isEmpty ? null : query,
-    );
+    var uri = parsed.replace(queryParameters: query.isEmpty ? null : query);
 
     const joinFlags = <String>[
       'config.prejoinPageEnabled=false',
@@ -144,7 +120,6 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
       'config.disableSelfView=false',
       'config.filmstrip.disableSelfView=false',
       'config.disableFilmstripAutohiding=true',
-      'config.p2p.enabled=false',
       'config.subject="Akilil Meet"',
       'config.localSubject="Akilil Meet"',
       'interfaceConfig.APP_NAME="Akilil Meet"',
@@ -179,7 +154,8 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
     final c = _controller;
     if (c == null) return;
     try {
-      await c.evaluateJavascript(source: r'''
+      await c.evaluateJavascript(
+        source: r'''
         (function () {
           try { document.title = "Akilil Meet"; } catch (e) {}
           var style = document.getElementById("akilil-brand-hide");
@@ -195,7 +171,8 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
             document.documentElement.appendChild(style);
           }
         })();
-      ''');
+      ''',
+      );
     } catch (_) {}
   }
 
@@ -206,7 +183,8 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
     try {
       if (widget.mode == JitsiRoomMode.broadcastView) {
         // Hide every control and thumbnail: the audience sees only the host.
-        await c.evaluateJavascript(source: r'''
+        await c.evaluateJavascript(
+          source: r'''
           (function () {
             var style = document.getElementById("akilil-viewer");
             if (!style) {
@@ -222,12 +200,14 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
               document.documentElement.appendChild(style);
             }
           })();
-        ''');
+        ''',
+        );
       } else if (widget.mode == JitsiRoomMode.broadcastHost) {
         // Best effort: switch on audio/video moderation so nobody in the
         // audience can unmute. Server-side enforcement is Jitsi visitors
         // mode — see jitsi/AKILIL.md.
-        await c.evaluateJavascript(source: r'''
+        await c.evaluateJavascript(
+          source: r'''
           (function () {
             if (window.__akililModeration) return;
             window.__akililModeration = true;
@@ -244,7 +224,8 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
               if (tries > 90) clearInterval(timer);
             }, 1000);
           })();
-        ''');
+        ''',
+        );
       }
     } catch (_) {}
   }
@@ -265,7 +246,9 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (!kIsWeb)
+          if (kIsWeb)
+            buildJitsiWebFrame(uri.toString())
+          else
             InAppWebView(
               initialUrlRequest: URLRequest(url: WebUri(uri.toString())),
               initialUserScripts: UnmodifiableListView<UserScript>([
@@ -288,7 +271,6 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
                 allowsBackForwardNavigationGestures: false,
                 supportZoom: false,
                 transparentBackground: true,
-                // Self-signed Akilil Meet cert on the VPS.
                 useShouldOverrideUrlLoading: true,
               ),
               onWebViewCreated: (controller) {
@@ -319,16 +301,17 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
               onPermissionRequest: (controller, request) async {
                 // The audience of a broadcast never gets camera or microphone.
                 return PermissionResponse(
-                  resources: widget.mode.canPublish ? request.resources : const [],
+                  resources: widget.mode.canPublish
+                      ? request.resources
+                      : const [],
                   action: widget.mode.canPublish
                       ? PermissionResponseAction.GRANT
                       : PermissionResponseAction.DENY,
                 );
               },
-              onReceivedServerTrustAuthRequest:
-                  (controller, challenge) async {
+              onReceivedServerTrustAuthRequest: (controller, challenge) async {
                 final host = challenge.protectionSpace.host;
-                if (_isAkililHost(host)) {
+                if (_allowSelfSigned && host == _roomHost) {
                   return ServerTrustAuthResponse(
                     action: ServerTrustAuthResponseAction.PROCEED,
                   );
@@ -341,101 +324,105 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
                 final req = action.request.url;
                 if (req == null) return NavigationActionPolicy.ALLOW;
                 final host = req.host;
-                if (_isAkililHost(host) || host.isEmpty) {
+                if (host == _roomHost || host.isEmpty) {
                   return NavigationActionPolicy.ALLOW;
                 }
                 // Block deep-links out to public meet / app stores.
                 return NavigationActionPolicy.CANCEL;
               },
-            )
-          else
-            const ColoredBox(color: Colors.black),
+            ),
 
           if (widget.overlay != null) Positioned.fill(child: widget.overlay!),
 
-          // Top Akilil Meet chrome — live sanctuary chamber
+          // Top bar: title, SOS and Leave, pinned to the top.
           if (widget.showChrome)
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: FriendColors.primary.withValues(alpha: 0.35),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.25),
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.shield_outlined,
-                      size: 18,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          widget.title ?? coreTr('Akilil Meet'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: friendFont(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
-                            letterSpacing: -0.2,
+            Align(
+              alignment: Alignment.topCenter,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: FriendColors.primary.withValues(alpha: 0.35),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.25),
                           ),
                         ),
-                        Row(
+                        child: const Icon(
+                          Icons.shield_outlined,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: FriendColors.secondaryFixedDim,
+                            Text(
+                              widget.title ?? coreTr('Akilil Meet'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: friendFont(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 16,
+                                letterSpacing: -0.2,
                               ),
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              widget.mode == JitsiRoomMode.group ? coreTr('PRIVATE GROUP') : coreTr('PRIVATE SESSION'),
-                              style: friendFont(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontWeight: FontWeight.w700,
-                                fontSize: 10,
-                                letterSpacing: 0.6,
-                              ),
+                            Row(
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: FriendColors.secondaryFixedDim,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  widget.mode == JitsiRoomMode.group
+                                      ? coreTr('PRIVATE GROUP')
+                                      : coreTr('PRIVATE SESSION'),
+                                  style: friendFont(
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 10,
+                                    letterSpacing: 0.6,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                      if (widget.onSos != null)
+                        FriendSosChip(onTap: widget.onSos!),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        onPressed: _signalLeave,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          backgroundColor: Colors.white.withValues(alpha: 0.14),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                        ),
+                        child: Text(coreTr('Leave')),
+                      ),
+                    ],
                   ),
-                  if (widget.onSos != null)
-                    FriendSosChip(
-                      onTap: widget.onSos!,
-                    ),
-                  const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: _signalLeave,
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      backgroundColor: Colors.white.withValues(alpha: 0.14),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    ),
-                    child: Text(coreTr('Leave')),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
 
           if (_loading)
             ColoredBox(

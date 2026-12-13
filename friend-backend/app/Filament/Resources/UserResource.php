@@ -130,6 +130,23 @@ class UserResource extends Resource
                 Tables\Actions\ActionGroup::make(self::accountActions(Tables\Actions\Action::class)),
             ])
             ->bulkActions([
+                // Until online payments go live, this is how testers get credit to book.
+                Tables\Actions\BulkAction::make('credit_bulk')
+                    ->label('Add wallet credit')
+                    ->icon('heroicon-o-wallet')
+                    ->visible(fn () => self::isAdmin())
+                    ->form([
+                        Forms\Components\TextInput::make('amount')->label('Amount each ('.config('akilil.currency').')')
+                            ->numeric()->minValue(1)->required()->default(5000),
+                        Forms\Components\TextInput::make('reason')->required()->default('Test credit')->maxLength(255),
+                    ])
+                    ->action(function ($records, array $data) {
+                        $ops = app(AdminOperations::class);
+                        $cents = (int) round(((float) $data['amount']) * 100);
+                        $records->each(fn (User $u) => $ops->adjustWallet($u, $cents, $data['reason']));
+                        \Filament\Notifications\Notification::make()
+                            ->title('Credit added to '.$records->count().' accounts')->success()->send();
+                    }),
                 Tables\Actions\BulkAction::make('message_bulk')
                     ->label('Send a message')
                     ->icon('heroicon-o-envelope')

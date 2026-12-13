@@ -12,7 +12,7 @@ class RescheduleAppointmentRequest extends FormRequest
     {
         return [
             'scheduled_at'  => ['required', 'date'],
-            'user_timezone' => ['nullable', 'string', 'max:64', 'timezone:all'],
+            'user_timezone' => ['nullable', 'string', 'max:64', new \App\Rules\TimezoneOrOffset()],
         ];
     }
 }

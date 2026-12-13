@@ -84,8 +84,12 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
   @override
   void initState() {
     super.initState();
+    // Start on "Just me". Booking for a child is something you choose,
+    // never the default (only a children-only professional starts there).
     if (!_formats.contains('individual') && _formats.isNotEmpty) {
-      _format = _offersMinors ? 'minor' : _formats.first;
+      _format = _formats.any((f) => f == 'couples' || f == 'family')
+          ? _formats.firstWhere((f) => f == 'couples' || f == 'family')
+          : 'minor';
     }
     _partnerName.addListener(_emit);
     _partnerEmail.addListener(_emit);
@@ -109,6 +113,9 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
       if (_offersMinors || _formats.contains('family')) {
         final res = await dio.get<Map<String, dynamic>>('/dependents');
         _dependents = ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        // One child who fits: pick them, one less tap.
+        final fits = _dependents.where(_servesDependent).toList();
+        if (_dependentId == null && fits.length == 1) _dependentId = (fits.first['id'] as num).toInt();
       }
       if (_requiresRecipe) {
         final res = await dio.get<Map<String, dynamic>>(
@@ -204,7 +211,9 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
       if (_formats.contains('individual')) (key: 'individual', label: tr('Just me'), icon: Icons.person_rounded),
       if (_formats.contains('couples')) (key: 'couples', label: tr('Me & my partner'), icon: Icons.favorite_rounded),
       if (_formats.contains('family')) (key: 'family', label: tr('My family'), icon: Icons.family_restroom_rounded),
-      if (_offersMinors) (key: 'minor', label: tr('My child'), icon: Icons.child_care_rounded),
+      // Only people who have added a child see this option.
+      if (_offersMinors && (_dependents.isNotEmpty || _format == 'minor'))
+        (key: 'minor', label: tr('My child'), icon: Icons.child_care_rounded),
     ];
     final showWho = options.length > 1 || _format != 'individual';
 
@@ -252,11 +261,26 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_dependents.isEmpty)
+        if (_dependents.isEmpty) ...[
           Text(
-            tr('Add your child to your account first. As their parent or guardian you book and pay; they join the session with you.'),
+            _formats.contains('individual')
+                ? tr('Add your child to your account first. As their parent or guardian you book and pay; they join the session with you.')
+                : tr('This professional works with children and teens only. Add your child first, then come back to book.'),
             style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.textSecondary),
           ),
+          const SizedBox(height: 10),
+          // Add the child and come straight back here.
+          OutlinedButton.icon(
+            onPressed: () async {
+              await context.push('/family');
+              if (!mounted) return;
+              setState(() => _loading = true);
+              await _load();
+            },
+            icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+            label: Text(tr('Add a child')),
+          ),
+        ],
         for (final d in _dependents)
           Builder(builder: (context) {
             final id = (d['id'] as num).toInt();

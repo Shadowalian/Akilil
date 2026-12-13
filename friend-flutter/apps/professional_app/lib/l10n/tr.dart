@@ -11,13 +11,16 @@ String tr(String en) => trAmharic ? (_am[en] ?? en) : en;
 
 String trx(String en, String am) => trAmharic ? am : en;
 
+/// Formats a date on the viewer's own clock (their phone's time zone).
+/// Use 12-hour patterns ("h:mm a"): Akilil never shows 24-hour times.
 String trDate(String pattern, DateTime date) {
+  final shown = date.isUtc ? date.toLocal() : date;
   if (trAmharic) {
     try {
-      return DateFormat(pattern, 'am').format(date);
+      return DateFormat(pattern, 'am').format(shown);
     } catch (_) {}
   }
-  return DateFormat(pattern).format(date);
+  return DateFormat(pattern).format(shown);
 }
 
 const Map<String, String> _am = {
@@ -483,4 +486,8 @@ const Map<String, String> _am = {
   'A walk-in is a short, free, unscheduled chat with someone who needs to talk now. Turn on when you have time.': 'ድንገተኛ ቆይታ አሁኑኑ ማውራት ከሚፈልግ ሰው ጋር ያለ ቀጠሮ የሚደረግ አጭርና ነፃ ውይይት ነው። ጊዜ ሲኖርዎት ያብሩት።',
   'Going away, ill, or busy one afternoon? Add time off and clients cannot book you then, even inside your weekly hours. Sessions already booked are not cancelled.': 'ይጓዛሉ፣ ታመዋል ወይስ አንድ ከሰዓት ሥራ በዝቶብዎታል? የእረፍት ጊዜ ያክሉ፤ በሳምንታዊ ሰዓቶችዎ ውስጥም ቢሆን ደንበኞች በዚያ ጊዜ ሊይዙዎት አይችሉም። አስቀድመው የተያዙ ቆይታዎች አይሰረዙም።',
   'Clients cannot book you during these dates, even inside your weekly hours.': 'በሳምንታዊ ሰዓቶችዎ ውስጥም ቢሆን ደንበኞች በእነዚህ ቀናት ሊይዙዎት አይችሉም።',
+  'Press back again to exit': 'ለመውጣት እንደገና «ተመለስ»ን ይጫኑ',
+  "Couldn't save your hours": 'ሰዓቶችዎን ማስቀመጥ አልተቻለም',
+  'Use typical hours (Mon–Sat, 9 AM – 6 PM)': 'የተለመዱ ሰዓቶችን ተጠቀም (ሰኞ–ቅዳሜ፣ ከጠዋቱ 3 – ከቀኑ 12)',
+  'Starting now': 'አሁን ይጀምራል',
 };

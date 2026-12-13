@@ -18,7 +18,10 @@ class MainShell extends ConsumerWidget {
     if (location.startsWith('/journal') || location.startsWith('/mood')) {
       return 3;
     }
-    if (location == '/' || location.startsWith('/pros') || location.startsWith('/recipes')) return 1;
+    if (location == '/' ||
+        location.startsWith('/pros') ||
+        location.startsWith('/recipes'))
+      return 1;
     // Everything else (wallet, settings, groups, live, worksheets…) is
     // reached from the Profile menu, so Profile stays highlighted.
     return 4;
@@ -38,7 +41,6 @@ class MainShell extends ConsumerWidget {
     final s = ref.watch(stringsProvider);
     final location = GoRouterState.of(context).matchedLocation;
     final index = _indexFor(location);
-    final hideDock = _hideDock(location);
 
     final tabs = <FriendDockItem>[
       FriendDockItem(
@@ -75,18 +77,36 @@ class MainShell extends ConsumerWidget {
 
     // Material ancestor: without it every Text in the shell falls back to
     // the debug style (yellow double underline).
-    return Material(
-      color: FriendColors.background,
-      child: Column(
-        children: [
-          Expanded(child: SafeArea(bottom: false, child: child)),
-          if (!hideDock)
-            FriendFloatingDock(
-              items: tabs,
-              selectedIndex: index,
-              onSelected: (i) => context.go(tabs[i].path),
+    return DoubleBackToExit(
+      isHome: index == 0,
+      goHome: () => context.go('/today'),
+      child: Material(
+        color: FriendColors.background,
+        child: Column(
+          children: [
+            Expanded(child: SafeArea(bottom: false, child: child)),
+            // Pages opened on top (a call, a booking) don't change the tab's
+            // location, so follow the router's top page to hide the dock.
+            ListenableBuilder(
+              listenable: GoRouter.of(context).routerDelegate,
+              builder: (context, _) {
+                final config = GoRouter.of(
+                  context,
+                ).routerDelegate.currentConfiguration;
+                final top = config.isEmpty
+                    ? location
+                    : config.last.matchedLocation;
+                if (_hideDock(top) || _hideDock(location))
+                  return const SizedBox.shrink();
+                return FriendFloatingDock(
+                  items: tabs,
+                  selectedIndex: index,
+                  onSelected: (i) => context.go(tabs[i].path),
+                );
+              },
             ),
-        ],
+          ],
+        ),
       ),
     );
   }

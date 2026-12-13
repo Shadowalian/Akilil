@@ -87,6 +87,46 @@ class Appointment extends Model
             ->exists();
     }
 
+    /** A session room opens this long before the start… */
+    public const JOIN_OPENS_BEFORE_MINUTES = 15;
+
+    /** …and closes this long after the scheduled end. After that it is locked. */
+    public const JOIN_CLOSES_AFTER_MINUTES = 15;
+
+    /** @return array{0: \Carbon\CarbonInterface, 1: \Carbon\CarbonInterface}|null */
+    public function joinWindow(): ?array
+    {
+        if (! $this->scheduled_at) {
+            return null;
+        }
+        $start = $this->scheduled_at->copy();
+
+        return [
+            $start->copy()->subMinutes(self::JOIN_OPENS_BEFORE_MINUTES),
+            $start->copy()->addMinutes(($this->duration_minutes ?: 50) + self::JOIN_CLOSES_AFTER_MINUTES),
+        ];
+    }
+
+    /** "open", "early" (not yet), "ended" (locked) or "closed" (cancelled/completed/waiting). */
+    public function joinState(): string
+    {
+        if (! in_array($this->status, ['pending', 'confirmed', 'in_progress'], true)) {
+            return 'closed';
+        }
+        if (($this->kind ?? 'scheduled') === 'listening_request' && $this->status === 'pending') {
+            return 'closed';
+        }
+        $window = $this->joinWindow();
+        if (! $window) {
+            return 'open';
+        }
+        if (now()->lt($window[0])) {
+            return 'early';
+        }
+
+        return now()->gt($window[1]) ? 'ended' : 'open';
+    }
+
     /** Appointments this user may see: booked, hosting, invited to, or their own as a teen. */
     public function scopeVisibleTo($q, User $user)
     {

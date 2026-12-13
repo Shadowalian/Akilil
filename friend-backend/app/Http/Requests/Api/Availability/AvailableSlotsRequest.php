@@ -12,7 +12,7 @@ class AvailableSlotsRequest extends FormRequest
     {
         return [
             'date'             => ['required', 'date'],
-            'timezone'         => ['nullable', 'string', 'max:64', 'timezone:all'],
+            'timezone'         => ['nullable', 'string', 'max:64', new \App\Rules\TimezoneOrOffset()],
             'duration_minutes' => ['nullable', 'integer', 'min:15', 'max:240'],
         ];
     }

@@ -162,6 +162,10 @@ class _JournalHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
+        // Opened from Profile (not the tab bar): offer the way back.
+        if (Navigator.of(context).canPop()) ...[
+          Transform.translate(offset: const Offset(-12, 0), child: const FriendBackButton()),
+        ],
         Expanded(child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.headlineLarge))),
         FriendIconChip(
           icon: Icons.insights_outlined,
