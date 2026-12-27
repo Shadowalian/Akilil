@@ -14,6 +14,18 @@ namespace App\Services\Payments;
  */
 interface PaymentGateway
 {
+    /** Short name stored on each transaction ('chapa', 'simulated', …). */
+    public function name(): string;
+
+    /** True when payments through this gateway never move real money. */
+    public function isTest(): bool;
+
+    /**
+     * Ask the provider what happened to a checkout. This, not a redirect or
+     * a webhook body, is what decides whether a wallet is credited.
+     */
+    public function verify(string $reference): VerifiedPayment;
+
     /**
      * Create a hosted checkout session for the given amount.
      * Returns the URL the user should be redirected to.

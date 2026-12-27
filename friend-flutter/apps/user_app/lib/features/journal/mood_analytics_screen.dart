@@ -9,6 +9,7 @@ import 'package:core/core.dart';
 /// per day; we plot a line. If less than 7 days of data, the chart
 /// still renders with the available points.
 final _moodAnalyticsProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   final res = await dio.get<Map<String, dynamic>>('/mood-logs/analytics', queryParameters: {
     'group_by': 'day',

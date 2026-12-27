@@ -7,11 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../../l10n/tr.dart';
 import '../auth/auth_controller.dart';
 
-final _conversationsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/conversations');
-  return ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
-});
-
 /// Opens (or creates) the private thread with a client.
 Future<void> openConversationWith(BuildContext context, WidgetRef ref, int userId) async {
   try {
@@ -32,7 +27,7 @@ class ProConversationsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(_conversationsProvider);
+    final async = ref.watch(messageInboxProvider);
     final me = ref.watch(currentUserProvider)?.id;
     final theme = Theme.of(context);
 
@@ -40,17 +35,17 @@ class ProConversationsScreen extends ConsumerWidget {
       eyebrow: tr('Messages'),
       title: tr('Messages'),
       subtitle: tr('Private threads with your clients.'),
-      onRefresh: () async => ref.invalidate(_conversationsProvider),
+      onRefresh: () => ref.read(messageInboxProvider.notifier).load(),
       body: async.when(
         loading: () => const Padding(
           padding: EdgeInsets.all(32),
-          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          child: FriendLoader(),
         ),
         error: (_, _) => FriendEmptyState(
           icon: Icons.cloud_off_outlined,
           title: tr("Couldn't load messages"),
           ctaLabel: tr('Try again'),
-          onCta: () => ref.invalidate(_conversationsProvider),
+          onCta: () => ref.read(messageInboxProvider.notifier).load(),
         ),
         data: (list) {
           if (list.isEmpty) {
@@ -60,27 +55,49 @@ class ProConversationsScreen extends ConsumerWidget {
               message: tr('Open a client from Clients and tap Message to start one.'),
             );
           }
-          return FriendListGroup(
-            dividerIndent: 64,
+          return Column(
             children: [
-              for (final c in list)
+              for (final (i, c) in list.indexed)
                 Builder(builder: (context) {
-                  final others = (c['participants'] as List? ?? const [])
-                      .whereType<Map>()
-                      .where((p) => p['id'] != me && p['user_id'] != me)
-                      .map((p) => (p['name'] ?? '').toString())
-                      .where((n) => n.isNotEmpty)
-                      .toList();
-                  final name = (c['title'] as String?)?.isNotEmpty == true ? c['title'] as String : (others.isEmpty ? tr('Client') : others.join(', '));
+                  final name = conversationName(c, me, fallback: tr('Client'));
                   final last = c['last_message'] as Map?;
-                  final preview = (last?['body'] ?? last?['content'] ?? '').toString();
-                  return ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    leading: FriendAvatar(initials: personInitial(name), size: 40),
-                    title: Text(name, style: theme.textTheme.titleSmall),
-                    subtitle: preview.isEmpty ? null : Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    trailing: const Icon(Icons.chevron_right_rounded, color: FriendColors.textMuted),
-                    onTap: () => context.push('/messages/${c['id']}'),
+                  final preview = (last?['preview'] ?? '').toString();
+                  final unread = (c['unread_count'] as num?)?.toInt() ?? 0;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: FriendPopIn(
+                      index: i,
+                      child: FriendChunky(
+                        onTap: () => context.push('/messages/${c['id']}'),
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            FriendAvatar(initials: personInitial(name), size: 50),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(name, style: theme.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  if (preview.isNotEmpty)
+                                    Text(
+                                      preview,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: unread > 0 ? FriendColors.textPrimary : FriendColors.textSecondary,
+                                        fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w600,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            CountOrArrow(unread),
+                          ],
+                        ),
+                      ),
+                    ),
                   );
                 }),
             ],

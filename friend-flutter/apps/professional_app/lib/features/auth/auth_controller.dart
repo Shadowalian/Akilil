@@ -16,6 +16,7 @@ class AuthUser {
     required this.role,
     required this.totpEnabled,
     required this.totpConfirmed,
+    this.professionalStatus,
   });
 
   final int id;
@@ -24,6 +25,9 @@ class AuthUser {
   final String role;
   final bool totpEnabled;
   final bool totpConfirmed;
+
+  /// pending, in_review, approved, rejected or revoked.
+  final String? professionalStatus;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     final map = json['data'] is Map
@@ -37,12 +41,15 @@ class AuthUser {
       totpEnabled:
           (map['totp_enabled'] ?? map['two_factor_enabled'] ?? false) == true,
       totpConfirmed: map['totp_confirmed_at'] != null,
+      professionalStatus: map['professional_status'] as String?,
     );
   }
 
   bool get needs2FASetup => totpEnabled && !totpConfirmed;
   bool get isProfessional => role == 'professional';
-  bool get needsOnboarding => role == 'professional' && totpEnabled == false;
+
+  /// Not let in yet: they still have to apply, wait, or correct it.
+  bool get mustApply => const {'pending', 'in_review', 'rejected'}.contains(professionalStatus);
 }
 
 class AuthController extends ChangeNotifier {
@@ -56,8 +63,9 @@ class AuthController extends ChangeNotifier {
 
   AuthUser? get user => _user;
   bool get isBootstrapping => _bootstrapping;
-  bool? get isAuthenticated => _bootstrapping ? null : _user != null;
+  bool? get isAuthenticated => _user != null ? true : (_bootstrapping ? null : false);
   bool get mustSetup2FA => _user?.needs2FASetup == true;
+  bool get mustApply => _user?.mustApply == true;
   bool get isProfessional => _user?.isProfessional == true;
 
   TokenStorage get _storage => _ref.read(tokenStorageProvider);
@@ -66,23 +74,37 @@ class AuthController extends ChangeNotifier {
   Future<void> _bootstrap() async {
     try {
       final token = await _storage.read();
-      if (token == null || token.isEmpty) {
-        _bootstrapping = false;
-        notifyListeners();
-        return;
+      if (token == null || token.isEmpty) return;
+      // Only the server may end a sign-in. While it cannot be reached, keep
+      // the token and ask again, so nobody has to sign in after an outage.
+      while (!_closed && _user == null) {
+        try {
+          final res = await _dio.get<Map<String, dynamic>>('/me');
+          if (_user == null) _user = AuthUser.fromJson(res.data!);
+        } on DioException catch (e) {
+          final status = e.response?.statusCode;
+          if (status == 401 || status == 403) {
+            if (_user == null) await _storage.clear();
+            return;
+          }
+          await Future<void>.delayed(const Duration(seconds: 3));
+        }
       }
-      final res = await _dio.get<Map<String, dynamic>>('/me');
-      if (res.statusCode == 200 && res.data != null) {
-        _user = AuthUser.fromJson(res.data!);
-      } else {
-        await _storage.clear();
-      }
-    } on DioException {
+    } on Object {
+      // Unreadable storage or profile: start from the sign-in page.
       await _storage.clear();
     } finally {
       _bootstrapping = false;
-      notifyListeners();
+      if (!_closed) notifyListeners();
     }
+  }
+
+  var _closed = false;
+
+  @override
+  void dispose() {
+    _closed = true;
+    super.dispose();
   }
 
   Future<void> login({
@@ -169,7 +191,7 @@ class AuthController extends ChangeNotifier {
 
   Future<void> logout() async {
     try {
-      await _dio.post('/auth/logout');
+      await _dio.post('/auth/logout', data: {'push_token': ?PushNotices.instance.token});
     } catch (_) {}
     await _storage.clear();
     _user = null;

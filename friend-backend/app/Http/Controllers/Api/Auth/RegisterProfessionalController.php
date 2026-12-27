@@ -19,8 +19,8 @@ class RegisterProfessionalController extends Controller
      * POST /api/auth/register-professional
      *
      * Creates a user with role='professional' AND a professional_profiles row.
-     * New professionals start `pending` and hidden from clients until an
-     * admin reviews their credentials. `akilil.demo_mode` skips review for
+     * New professionals start `pending`: hidden from clients until they send
+     * their application (OnboardingController) and an admin approves it. `akilil.demo_mode` skips review for
      * demos only.
      */
     public function __invoke(RegisterProfessionalRequest $request): JsonResponse
@@ -49,7 +49,7 @@ class RegisterProfessionalController extends Controller
                 'category_id'          => $categoryId,
                 'experience_years'     => $request->filled('experience_years')
                     ? $request->integer('experience_years')
-                    : 1,
+                    : 0,
                 'bio'                  => $request->input('bio'),
                 'verification_status'  => $demo ? 'approved' : 'pending',
                 'badge_active'         => $demo,

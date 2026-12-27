@@ -26,7 +26,7 @@ class PaymentSafetyTest extends TestCase
 
     public function test_production_without_keys_fails_closed_instead_of_faking(): void
     {
-        config(['services.stripe.secret' => '', 'services.stripe.webhook_secret' => '', 'akilil.payment_fake' => true]);
+        config(['services.stripe.secret' => '', 'services.stripe.webhook_secret' => '']);
         $this->assertInstanceOf(UnconfiguredGateway::class, $this->gatewayIn('production'));
         $this->assertInstanceOf(FakeGateway::class, $this->gatewayIn('testing'));
     }

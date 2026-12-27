@@ -1,3 +1,5 @@
+import 'package:core/core.dart' show FriendColors, TabStage;
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -93,7 +95,12 @@ final routerProvider = Provider<GoRouter>((ref) {
   final authNotifier = ref.read(authControllerProvider);
   final onboardingDone = ref.watch(onboardingDoneProvider);
 
+  // Calls, chats and forms fill the screen, above the tabs. Never inside one:
+  // a tab keeps its pages alive, and a call must really end when it is left.
+  final root = GlobalKey<NavigatorState>();
+
   return GoRouter(
+    navigatorKey: root,
     initialLocation: AppRoutes.welcome,
     debugLogDiagnostics: false,
     refreshListenable: authNotifier,
@@ -155,14 +162,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.register, builder: (_, _) => const RegisterScreen()),
       GoRoute(path: AppRoutes.setup2fa, builder: (_, _) => const TwoFactorSetupScreen()),
 
-      // Authenticated shell with bottom nav.
-      ShellRoute(
-        builder: (context, state, child) => MainShell(child: child),
-        routes: [
+      // The five tabs. Each keeps its pages, scroll place and data while the
+      // others are open. Everything else opens on top of the tab you are on.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => MainShell(shell: shell),
+        branches: [
+          StatefulShellBranch(routes: [
           GoRoute(
             path: AppRoutes.today,
             builder: (_, _) => const TodayScreen(),
           ),
+          ]),
+          StatefulShellBranch(routes: _belowStatusBar([
           GoRoute(
             path: AppRoutes.home,
             builder: (_, _) => const DiscoveryScreen(),
@@ -172,46 +183,56 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (_, s) => ProfessionalDetailScreen(proId: s.pathParameters['id']!),
                 routes: [
                   GoRoute(
-                    path: 'book',
+                    path: 'book', parentNavigatorKey: root,
                     builder: (_, s) => BookingScreen(proId: s.pathParameters['id']!),
                   ),
                 ],
               ),
             ],
           ),
+          ])),
+          StatefulShellBranch(routes: _belowStatusBar([
           GoRoute(
             path: AppRoutes.appts,
             builder: (_, _) => const AppointmentsScreen(),
             routes: [
               GoRoute(
-                path: ':id/room',
+                path: ':id/room', parentNavigatorKey: root,
                 builder: (_, s) => SessionRoomScreen(appointmentId: s.pathParameters['id']!),
               ),
               GoRoute(
-                path: ':id/setup',
+                path: ':id/setup', parentNavigatorKey: root,
                 // The waiting room doubles as the pre-join check.
                 builder: (_, s) => SessionRoomScreen(appointmentId: s.pathParameters['id']!),
               ),
             ],
+          ),
+          ])),
+          StatefulShellBranch(routes: _belowStatusBar([
+          GoRoute(
+            path: AppRoutes.journalList,
+            builder: (_, _) => const JournalListScreen(),
+            routes: [
+              GoRoute(path: 'edit', parentNavigatorKey: root,     builder: (_, _) => const JournalEditorScreen()),
+              GoRoute(
+                path: ':id', parentNavigatorKey: root,
+                builder: (_, s) => JournalEditorScreen(entryId: s.pathParameters['id']),
+              ),
+            ],
+          ),
+          ])),
+          StatefulShellBranch(routes: _belowStatusBar([
+          GoRoute(
+            path: AppRoutes.profile,
+            builder: (_, _) => const ProfileScreen(),
           ),
           GoRoute(
             path: AppRoutes.conversations,
             builder: (_, _) => const ConversationsScreen(),
             routes: [
               GoRoute(
-                path: ':id',
+                path: ':id', parentNavigatorKey: root,
                 builder: (_, s) => ConversationScreen(conversationId: s.pathParameters['id']!),
-              ),
-            ],
-          ),
-          GoRoute(
-            path: AppRoutes.journalList,
-            builder: (_, _) => const JournalListScreen(),
-            routes: [
-              GoRoute(path: 'edit',     builder: (_, _) => const JournalEditorScreen()),
-              GoRoute(
-                path: ':id',
-                builder: (_, s) => JournalEditorScreen(entryId: s.pathParameters['id']),
               ),
             ],
           ),
@@ -242,15 +263,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => const GoalsHabitsScreen(),
           ),
           GoRoute(
-            path: AppRoutes.wallet,
-            builder: (_, _) => WalletScreen(),
-          ),
-          GoRoute(
             path: AppRoutes.groups,
             builder: (_, _) => ClientGroupsScreen(),
             routes: [
               GoRoute(
-                path: 'meetings/:id/join',
+                path: 'meetings/:id/join', parentNavigatorKey: root,
                 builder: (_, s) => ClientGroupMeetingScreen(
                   meetingId: s.pathParameters['id']!,
                 ),
@@ -262,26 +279,16 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          GoRoute(path: AppRoutes.family, builder: (_, _) => FamilyScreen()),
-          GoRoute(
-            path: '/recipes/:id',
-            builder: (_, s) => RecipeScreen(
-              recipeId: s.pathParameters['id']!,
-              appointmentId: s.uri.queryParameters['appointment'],
-              meetingId: s.uri.queryParameters['meeting'],
-            ),
-          ),
           GoRoute(
             path: AppRoutes.live,
             builder: (_, _) => LiveListScreen(),
             routes: [
               GoRoute(
-                path: ':id',
+                path: ':id', parentNavigatorKey: root,
                 builder: (_, s) => LiveViewerScreen(streamId: s.pathParameters['id']!),
               ),
             ],
           ),
-          // ── Clinical & care routes ──────────────────────────────────
           GoRoute(
             path: AppRoutes.worksheets,
             builder: (_, _) => WorksheetsScreen(),
@@ -292,14 +299,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                     WorksheetDetailScreen(worksheetId: s.pathParameters['id']!),
               ),
             ],
-          ),
-          GoRoute(
-            path: AppRoutes.crisis,
-            builder: (_, _) => CrisisScreen(),
-          ),
-          GoRoute(
-            path: AppRoutes.safetyPlan,
-            builder: (_, _) => SafetyPlanScreen(),
           ),
           GoRoute(
             path: AppRoutes.assessments,
@@ -321,12 +320,52 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: AppRoutes.switchTherapist,
             builder: (_, _) => const SwitchTherapistScreen(),
           ),
-          GoRoute(
-            path: AppRoutes.profile,
-            builder: (_, _) => const ProfileScreen(),
-          ),
+          ])),
         ],
       ),
+
+      // Also opened from a booking or a call, which are above the tabs, so
+      // these have to be above them too.
+      ..._belowStatusBar(root: root, [
+          GoRoute(
+            path: '/recipes/:id',
+            builder: (_, s) => RecipeScreen(
+              recipeId: s.pathParameters['id']!,
+              appointmentId: s.uri.queryParameters['appointment'],
+              meetingId: s.uri.queryParameters['meeting'],
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.wallet,
+            builder: (_, s) => WalletScreen(neededCents: int.tryParse(s.uri.queryParameters['need'] ?? '')),
+          ),
+          GoRoute(
+            path: AppRoutes.crisis,
+            builder: (_, _) => CrisisScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.safetyPlan,
+            builder: (_, _) => SafetyPlanScreen(),
+          ),
+          GoRoute(path: AppRoutes.family, builder: (_, _) => FamilyScreen()),
+      ]),
     ],
   );
 });
+
+/// Pages that start under the status bar, at every depth. Home is left out:
+/// its scene is drawn right up to the top of the screen.
+List<GoRoute> _belowStatusBar(List<RouteBase> routes, {GlobalKey<NavigatorState>? root}) => [
+      for (final r in routes.cast<GoRoute>())
+        GoRoute(
+          path: r.path,
+          parentNavigatorKey: r.parentNavigatorKey ?? root,
+          builder: (context, state) {
+            final page = SafeArea(bottom: false, child: r.builder!(context, state));
+            // Above the tabs there is no shell to draw the canvas.
+            if (r.parentNavigatorKey == null && root == null) return page;
+            return ColoredBox(color: FriendColors.background, child: TabStage(child: page));
+          },
+          routes: _belowStatusBar(r.routes, root: root),
+        ),
+    ];

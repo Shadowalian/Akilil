@@ -1,0 +1,387 @@
+/* Akilil Meet — match the Flutter app (cream canvas, orange action, aqua mark) */
+
+:root {
+  --ak-bg: #fff8ee;
+  --ak-surface: #ffffff;
+  --ak-recessed: #fff0dc;
+  --ak-ink: #1f2a37;
+  --ak-ink-2: #4b5563;
+  --ak-ink-3: #6b7280;
+  --ak-border: #f3e3cc;
+  --ak-border-strong: #e8d2b4;
+  --ak-primary: #cc4a0a;
+  --ak-primary-deep: #a83c08;
+  --ak-orange: #f97316;
+  --ak-aqua: #0ea5b7;
+  --ak-aqua-deep: #0e7c8c;
+  --ak-yellow: #fbbf24;
+  --ak-live: #e11d48;
+  --ak-radius: 12px;
+  --ak-radius-lg: 16px;
+  --ak-font: "Geist", "Segoe UI", system-ui, sans-serif;
+}
+
+/* Hide public Meet chrome */
+.watermark,
+.leftwatermark,
+.rightwatermark,
+.welcome .watermark,
+.welcome-watermark,
+.header-watermark-container,
+.poweredby,
+.promo,
+.deep-linking-desktop,
+.deep-linking-mobile,
+[class*="watermark"],
+.jitsi-icon-jitsiLogo,
+.svg-jitsi-logo,
+.chrome-extension-banner,
+.notice,
+.permanentNotice,
+#welcome_page .header .logo,
+.prejoin-full-page .logo {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html,
+body,
+body.welcome-page {
+  background: var(--ak-bg) !important;
+  color: var(--ak-ink) !important;
+  font-family: var(--ak-font) !important;
+}
+
+/* ── Welcome page ───────────────────────────────────────────────────────── */
+
+#welcome_page.welcome,
+.welcome {
+  background: var(--ak-bg) !important;
+  min-height: 100vh !important;
+}
+
+#welcome_page .header {
+  background: linear-gradient(160deg, #f97316 0%, #e5486b 55%, #cc4a0a 100%) !important;
+  background-image: none !important;
+  background-color: transparent !important;
+  border-bottom: none !important;
+  min-height: 320px !important;
+  height: auto !important;
+  padding: 28px 20px 48px !important;
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+#welcome_page .header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 20%, rgba(251, 191, 36, 0.35), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 90% 80%, rgba(14, 165, 183, 0.28), transparent 50%),
+    linear-gradient(160deg, #f97316 0%, #e5486b 55%, #cc4a0a 100%);
+  z-index: 0;
+}
+
+#welcome_page .header-image {
+  display: none !important;
+}
+
+#welcome_page .header-container {
+  position: relative !important;
+  z-index: 1 !important;
+  max-width: 440px !important;
+  margin: 0 auto !important;
+  padding: 12px 0 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+}
+
+#welcome_page .akilil-welcome-mark {
+  width: 56px;
+  height: 56px;
+  margin: 8px 0 18px;
+  flex-shrink: 0;
+  padding: 10px;
+  box-sizing: content-box;
+  background: #fff8ee;
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(90, 74, 32, 0.12);
+}
+
+#welcome_page .header-text-title {
+  color: #ffffff !important;
+  font-family: var(--ak-font) !important;
+  font-size: 32px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.6px !important;
+  line-height: 1.15 !important;
+  margin: 0 0 8px !important;
+  text-shadow: none !important;
+}
+
+#welcome_page .header-text-subtitle {
+  color: rgba(255, 255, 255, 0.92) !important;
+  font-family: var(--ak-font) !important;
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  max-width: 320px !important;
+  margin: 0 0 28px !important;
+  opacity: 1 !important;
+}
+
+#welcome_page #enter_room,
+#welcome_page .join-meeting-container {
+  width: 100% !important;
+  max-width: 400px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  gap: 8px !important;
+  align-items: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 auto !important;
+}
+
+#welcome_page .enter-room-input-container {
+  flex: 1 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+#welcome_page .enter-room-input-container form {
+  margin: 0 !important;
+  width: 100% !important;
+}
+
+#welcome_page .enter-room-input,
+#welcome_page #enter_room_field {
+  width: 100% !important;
+  height: 48px !important;
+  border-radius: var(--ak-radius) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.55) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: var(--ak-ink) !important;
+  font-family: var(--ak-font) !important;
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  padding: 0 14px !important;
+  box-shadow: 0 1px 2px rgba(90, 74, 32, 0.06) !important;
+  outline: none !important;
+}
+
+#welcome_page .enter-room-input::placeholder,
+#welcome_page #enter_room_field::placeholder {
+  color: var(--ak-ink-3) !important;
+}
+
+#welcome_page .enter-room-input:focus,
+#welcome_page #enter_room_field:focus {
+  border-color: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.35) !important;
+}
+
+#welcome_page .welcome-page-button,
+#welcome_page #enter_room_button {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 48px !important;
+  min-width: 132px !important;
+  padding: 0 18px !important;
+  border: none !important;
+  border-radius: var(--ak-radius) !important;
+  background: linear-gradient(135deg, #f26a1b 0%, #cc4a0a 100%) !important;
+  color: #ffffff !important;
+  font-family: var(--ak-font) !important;
+  font-size: 15px !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.2px !important;
+  cursor: pointer !important;
+  box-shadow: 0 1px 2px rgba(90, 74, 32, 0.12) !important;
+  white-space: nowrap !important;
+}
+
+#welcome_page .welcome-page-button:hover,
+#welcome_page #enter_room_button:hover {
+  background: linear-gradient(135deg, #cc4a0a 0%, #a83c08 100%) !important;
+}
+
+#welcome_page .welcome-page-settings,
+#welcome_page .welcome-page-settings .toolbox-button,
+#welcome_page .welcome-page-settings .toolbox-icon {
+  color: #ffffff !important;
+}
+
+#welcome_page .welcome-page-settings .toolbox-icon {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-radius: 999px !important;
+}
+
+#welcome_page .welcome-page-settings .toolbox-icon:hover {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+
+#welcome_page .welcome-page-settings svg path {
+  fill: #ffffff !important;
+}
+
+/* Recent meetings — cream paper cards */
+#welcome_page .welcome-cards-container {
+  background: var(--ak-bg) !important;
+  margin-top: -24px !important;
+  padding: 0 16px 40px !important;
+  position: relative !important;
+  z-index: 2 !important;
+}
+
+#welcome_page .welcome-card-column {
+  max-width: 560px !important;
+  margin: 0 auto !important;
+}
+
+#welcome_page .welcome-card,
+#welcome_page .welcome-tabs,
+#welcome_page .welcome-card--blue {
+  background: var(--ak-surface) !important;
+  border: 1px solid var(--ak-border) !important;
+  border-radius: var(--ak-radius-lg) !important;
+  box-shadow: 0 1px 2px rgba(90, 74, 32, 0.04) !important;
+  overflow: hidden !important;
+}
+
+#welcome_page .tab-container,
+#welcome_page .tab-content,
+#welcome_page .meetings-list {
+  background: transparent !important;
+}
+
+#welcome_page .meetings-list .item {
+  border-bottom: 1px solid var(--ak-divider, #f7ebda) !important;
+  background: transparent !important;
+  padding: 14px 16px !important;
+  gap: 12px !important;
+}
+
+#welcome_page .meetings-list .item:last-child {
+  border-bottom: none !important;
+}
+
+#welcome_page .meetings-list .item:hover {
+  background: var(--ak-recessed) !important;
+}
+
+#welcome_page .meetings-list .title {
+  color: var(--ak-ink) !important;
+  font-family: var(--ak-font) !important;
+  font-weight: 600 !important;
+  font-size: 14px !important;
+}
+
+#welcome_page .meetings-list .subtitle {
+  color: var(--ak-ink-3) !important;
+  font-family: var(--ak-font) !important;
+  font-size: 12px !important;
+}
+
+#welcome_page .meetings-list .delete-meeting,
+#welcome_page .meetings-list .actions svg {
+  color: var(--ak-aqua) !important;
+}
+
+#welcome_page .meetings-list .delete-meeting:hover {
+  color: var(--ak-live) !important;
+}
+
+/* ── In-call / prejoin (dark video chrome, aqua accents) ─────────────────── */
+
+#videoconference_page,
+#videospace,
+#largeVideoContainer,
+.videocontainer {
+  background: #111314 !important;
+}
+
+.new-toolbox,
+.toolbox-content,
+#new-toolbox {
+  background: transparent !important;
+}
+
+.toolbox-content-items {
+  background: rgba(17, 19, 20, 0.78) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 999px !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  padding: 6px 10px !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35) !important;
+}
+
+.toolbox-button,
+.toolbox-icon,
+.toolbox-button .toolbox-icon {
+  border-radius: 999px !important;
+}
+
+.toolbox-button:hover,
+.toolbox-icon:hover {
+  background: rgba(14, 165, 183, 0.22) !important;
+}
+
+.hangup-button,
+.hangup-button .toolbox-icon,
+.toolbox-button.toggled.hangup-button {
+  background: var(--ak-live) !important;
+  border-radius: 999px !important;
+}
+
+.filmstrip__videos .videocontainer,
+.remote-videos .videocontainer {
+  border-radius: 14px !important;
+  border: 1px solid rgba(255, 248, 238, 0.12) !important;
+  overflow: hidden !important;
+}
+
+.display-avatar-only .avatar-container,
+.avatar-container {
+  background: var(--ak-aqua) !important;
+}
+
+.prejoin-full-page,
+.premeeting-screen {
+  background: var(--ak-bg) !important;
+  color: var(--ak-ink) !important;
+  font-family: var(--ak-font) !important;
+}
+
+.prejoin-full-page .prejoin-input-area input,
+.premeeting-screen input {
+  border-radius: var(--ak-radius) !important;
+  border: 1.5px solid var(--ak-border-strong) !important;
+  background: var(--ak-surface) !important;
+  color: var(--ak-ink) !important;
+}
+
+.prejoin-full-page button.primary-button,
+.premeeting-screen .action-btn,
+.prejoin-full-page .primary {
+  background: linear-gradient(135deg, #f26a1b 0%, #cc4a0a 100%) !important;
+  border-radius: var(--ak-radius) !important;
+  border: none !important;
+  color: #fff !important;
+  font-weight: 650 !important;
+}

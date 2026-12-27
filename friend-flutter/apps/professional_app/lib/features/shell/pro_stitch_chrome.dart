@@ -19,8 +19,8 @@ class ProStitchGlassBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: FriendColors.background,
         border: Border(
-          bottom: top ? const BorderSide(color: FriendColors.divider) : BorderSide.none,
-          top: top ? BorderSide.none : const BorderSide(color: FriendColors.border),
+          bottom: top ? const BorderSide(color: FriendColors.border, width: 2) : BorderSide.none,
+          top: top ? BorderSide.none : const BorderSide(color: FriendColors.border, width: 2),
         ),
       ),
       child: child,
@@ -94,24 +94,29 @@ class ProSosButton extends StatelessWidget {
 
 /// Wordmark used at the top of the Pro app.
 class ProWordmark extends StatelessWidget {
-  const ProWordmark({super.key});
+  const ProWordmark({super.key, this.onSky = false});
+
+  /// White lettering and a yellow badge, for use over the scene.
+  final bool onSky;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        AkililMark(size: 28, ring: onSky ? Colors.white : FriendColors.aqua),
+        const SizedBox(width: 8),
         Text(
           tr('Akilil'),
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: FriendColors.textPrimary),
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: onSky ? Colors.white : FriendColors.textPrimary),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(color: FriendColors.selected, borderRadius: BorderRadius.circular(5)),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(color: onSky ? FriendColors.accent : FriendColors.primary, borderRadius: BorderRadius.circular(8)),
           child: Text(
             'Pro',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Colors.white),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: onSky ? FriendColors.onAccent : Colors.white),
           ),
         ),
       ],
@@ -119,7 +124,7 @@ class ProWordmark extends StatelessWidget {
   }
 }
 
-/// Header on the Today tab: wordmark, SOS, your initial.
+/// Bar on the Today tab, over the sky: wordmark, SOS, your initial.
 class ProStitchCommandHeader extends StatelessWidget {
   const ProStitchCommandHeader({super.key, this.onAvatarTap, this.avatarInitial});
 
@@ -128,30 +133,23 @@ class ProStitchCommandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    return ProStitchGlassBar(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(FriendLayout.horizontal, top + 8, FriendLayout.horizontal, 8),
-        child: SizedBox(
-          height: 44,
-          child: Row(
-            children: [
-              const ProWordmark(),
-              const Spacer(),
-              const ProSosButton(compact: true),
-              const SizedBox(width: 10),
-              Semantics(
-                button: true,
-                label: tr('Profile'),
-                child: GestureDetector(
-                  onTap: onAvatarTap,
-                  child: FriendAvatar(size: 34, initials: personInitial(avatarInitial, 'P')),
-                ),
-              ),
-            ],
+    return Row(
+      children: [
+        const Expanded(
+          child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: ProWordmark(onSky: true)),
+        ),
+        const SizedBox(width: 8),
+        const ProSosButton(compact: true),
+        const SizedBox(width: 10),
+        Semantics(
+          button: true,
+          label: tr('Profile'),
+          child: GestureDetector(
+            onTap: onAvatarTap,
+            child: FriendAvatar(size: 42, initials: personInitial(avatarInitial, 'P')),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -244,8 +242,8 @@ class ProStitchLivePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: FriendColors.accentLight, borderRadius: BorderRadius.circular(6)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: FriendColors.accentLight, borderRadius: BorderRadius.circular(10)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -262,14 +260,19 @@ class ProStitchLivePill extends StatelessWidget {
 
 /// Bottom tab bar for the Pro app.
 class ProStitchBottomNav extends StatelessWidget {
-  const ProStitchBottomNav({super.key, required this.selectedIndex, required this.onSelected});
+  const ProStitchBottomNav({super.key, required this.selectedIndex, required this.onSelected, this.requests = 0, this.unread = 0});
 
+  /// Bookings waiting for an answer, shown on the Sessions tab.
+  final int requests;
+
+  /// Unread messages, shown on Profile, where Messages opens from.
+  final int unread;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  static List<FriendDockItem> get items => [
-        FriendDockItem(path: '/', icon: Icons.today_outlined, selectedIcon: Icons.today_rounded, label: tr('Today')),
-        FriendDockItem(path: '/sessions', icon: Icons.videocam_outlined, selectedIcon: Icons.videocam_rounded, label: tr('Sessions')),
+  List<FriendDockItem> get items => [
+        FriendDockItem(path: '/', icon: Icons.today_outlined, selectedIcon: Icons.home_rounded, label: tr('Today')),
+        FriendDockItem(path: '/sessions', icon: Icons.videocam_outlined, selectedIcon: Icons.videocam_rounded, label: tr('Sessions'), badge: requests),
         FriendDockItem(path: '/groups', icon: Icons.groups_2_outlined, selectedIcon: Icons.groups_2_rounded, label: tr('Groups')),
         FriendDockItem(
           path: '/availability',
@@ -277,11 +280,20 @@ class ProStitchBottomNav extends StatelessWidget {
           selectedIcon: Icons.calendar_month_rounded,
           label: tr('Schedule'),
         ),
-        FriendDockItem(path: '/profile', icon: Icons.person_outline_rounded, selectedIcon: Icons.person_rounded, label: tr('Profile')),
+        FriendDockItem(path: '/profile', icon: Icons.person_outline_rounded, selectedIcon: Icons.person_rounded, label: tr('Profile'), badge: unread),
       ];
 
   @override
   Widget build(BuildContext context) {
     return FriendFloatingDock(items: items, selectedIndex: selectedIndex, onSelected: onSelected);
   }
+}
+
+/// "Dr. Hanna Tesfaye" → "Dr. Hanna"; "Selam Bekele" → "Selam".
+String proShortName(String full) {
+  final parts = full.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty) return '';
+  const titles = {'dr', 'dr.', 'abba', 'aba', 'chef', 'w/ro', 'ato', 'pastor', 'sheikh', 'prof', 'prof.'};
+  if (parts.length > 1 && titles.contains(parts.first.toLowerCase())) return '${parts[0]} ${parts[1]}';
+  return parts.first;
 }

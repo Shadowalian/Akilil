@@ -6,7 +6,7 @@ import '../../l10n/language_toggle.dart';
 import '../brand/brand_assets.dart';
 
 /// Layout shared by sign in, sign up and the other account screens:
-/// wordmark and language switch on top, a left-aligned title, then the
+/// the lakeside scene with wordmark and language switch, a title, then the
 /// form, capped at a comfortable reading width.
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
@@ -30,14 +30,21 @@ class AuthScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: FriendColors.background,
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 12, FriendLayout.horizontal, 0),
-              child: Row(
+            FriendSceneHeader(
+              bar: Row(
                 children: [
-                  if (onBack != null) ...[FriendBackButton(onPressed: onBack), const SizedBox(width: 12)],
-                  BrandAssets.logo(),
+                  if (onBack != null) ...[
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                      onPressed: onBack,
+                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  BrandAssets.logo(size: 30, onSky: true),
                   const Spacer(),
                   const LanguageToggle(compact: true),
                 ],
@@ -46,7 +53,7 @@ class AuthScaffold extends StatelessWidget {
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
+                padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 420),
@@ -61,7 +68,7 @@ class AuthScaffold extends StatelessWidget {
                             style: theme.textTheme.bodyMedium?.copyWith(color: FriendColors.textSecondary),
                           ),
                         ],
-                        const SizedBox(height: 32),
+                        const SizedBox(height: 24),
                         ...children,
                       ],
                     ),

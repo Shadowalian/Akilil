@@ -148,9 +148,11 @@ class ProDashboardApiTest extends TestCase
             'currency' => 'USD', 'status' => 'available',
         ]);
 
+        \App\Models\PayoutAccount::create(['user_id' => $pro->id, 'bank_slug' => 'telebirr', 'bank_name' => 'telebirr', 'account_name' => 'Hana T', 'account_number' => '251911234567']);
+
         $this->withToken($this->proToken())->postJson('/api/professional/payouts', [
             'amount_cents' => 25000,
-        ])->assertCreated()->assertJsonPath('display_status', 'requested');
+        ])->assertCreated()->assertJsonPath('display_status', 'sent')->assertJsonPath('destination', 'telebirr •••• 4567');
 
         $this->withToken($this->proToken())->postJson('/api/professional/payouts', [
             'amount_cents' => 100,

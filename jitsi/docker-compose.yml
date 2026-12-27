@@ -12,9 +12,18 @@ services:
             - '${HTTPS_PORT}:8443'
         volumes:
             - ${CONFIG}/web:/config:Z
+            - ${CONFIG}/web/nginx-custom:/config/nginx-custom:Z
             - ${CONFIG}/storage/web:/storage:Z
             - ${CONFIG}/storage/transcripts:/usr/share/jitsi-meet/transcripts:ro,z
             - ${CONFIG}/tmp/web-load-test:/usr/share/jitsi-meet/load-test:Z
+            # Akilil welcome branding (container rootfs is read-only; EN strings live in app.bundle)
+            - ${CONFIG}/web/title.html:/usr/share/jitsi-meet/title.html:ro
+            - ${CONFIG}/web/plugin.head.html:/usr/share/jitsi-meet/plugin.head.html:ro
+            - ${CONFIG}/web/index.html:/usr/share/jitsi-meet/index.html:ro
+            - ${CONFIG}/web/lang-main.json:/usr/share/jitsi-meet/lang/main.json:ro
+            - ${CONFIG}/web/images/akilil-logo.svg:/usr/share/jitsi-meet/images/akilil-logo.svg:ro
+            - ${CONFIG}/web/akilil-meet.css:/usr/share/jitsi-meet/css/akilil-meet.css:ro
+            - ${CONFIG}/web/app.bundle.min.js:/usr/share/jitsi-meet/libs/app.bundle.min.js:ro
         labels:
             service: "jitsi-web"
         environment:

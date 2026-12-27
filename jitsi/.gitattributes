@@ -1,0 +1,4 @@
+*.sh text eol=lf
+akilil-brand/* text eol=lf
+akilil-brand/images/* -text
+*.example text eol=lf

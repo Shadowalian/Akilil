@@ -14,6 +14,7 @@ import '../discovery/pillar_provider.dart';
 
 final _nextAppointmentProvider =
     FutureProvider.autoDispose<Map<String, dynamic>?>((ref) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   final res = await dio.get<Map<String, dynamic>>('/appointments');
   final list = ((res.data?['data'] as List?) ?? const [])
@@ -33,6 +34,7 @@ final _nextAppointmentProvider =
 });
 
 final _moodStreakProvider = FutureProvider.autoDispose<int>((ref) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   try {
     final res = await dio.get<Map<String, dynamic>>(
@@ -61,6 +63,7 @@ final _moodStreakProvider = FutureProvider.autoDispose<int>((ref) async {
 
 final _pillarCountsProvider =
     FutureProvider.autoDispose<Map<String, int>>((ref) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   final slugs = const ['psychiatry', 'cooking', 'spiritual-psychiatry'];
   final counts = <String, int>{};
@@ -97,61 +100,79 @@ class TodayScreen extends ConsumerWidget {
     final firstName = fullName.isNotEmpty ? fullName.split(' ').first : '';
     final greeting = lang == AppLanguage.am ? s.greetingTime() : FriendGreeting.headline();
 
-    return FriendTabScaffold(
+    return RefreshIndicator(
+      color: FriendColors.primary,
+      backgroundColor: FriendColors.surface,
+      strokeWidth: 2.2,
+      edgeOffset: MediaQuery.paddingOf(context).top,
       onRefresh: () async {
         ref.invalidate(_nextAppointmentProvider);
         ref.invalidate(_moodStreakProvider);
         ref.invalidate(_pillarCountsProvider);
         ref.invalidate(platformStatusProvider);
       },
-      body: ListView(
+      child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-        padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 20, FriendLayout.horizontal, 32),
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      trDate('EEEE, d MMMM', DateTime.now()),
-                      style: theme.textTheme.labelMedium?.copyWith(color: FriendColors.textMuted),
+        slivers: [
+          FriendSceneSliver(
+            height: 330 + MediaQuery.textScalerOf(context).scale(62),
+            words: 20 + MediaQuery.textScalerOf(context).scale(84),
+            lanterns: streak.valueOrNull ?? 0,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          trDate('EEEE, d MMMM', DateTime.now()),
+                          style: theme.textTheme.labelMedium?.copyWith(color: Colors.white),
+                        ),
+                        const SizedBox(height: 2),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            firstName.isEmpty ? greeting : '$greeting, $firstName',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.headlineLarge?.copyWith(color: Colors.white),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        firstName.isEmpty ? greeting : '$greeting, $firstName',
-                        style: theme.textTheme.headlineLarge,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 12),
+                  FriendIconChip(
+                    icon: Icons.notifications_none_rounded,
+                    tooltip: s.notifications,
+                    onPressed: () => context.push(AppRoutes.notifications),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              FriendIconChip(
-                icon: Icons.notifications_none_rounded,
-                tooltip: s.notifications,
-                onPressed: () => context.push(AppRoutes.notifications),
-              ),
-            ],
+            ),
           ),
-          const PlatformNoticeBanner(padding: EdgeInsets.only(top: 20)),
-          const SizedBox(height: 28),
+          FriendSliverContent(
+            children: [
+          const PlatformNoticeBanner(padding: EdgeInsets.only(bottom: 20)),
           _NextSessionHero(nextAppt: nextAppt),
           const SizedBox(height: FriendLayout.sectionGap),
           _MoodCheckInSection(streak: streak),
           const SizedBox(height: FriendLayout.sectionGap),
           FriendSectionLabel(tr('Shortcuts')),
-          GridView.count(
-            crossAxisCount: 2,
+          GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.5,
+            padding: EdgeInsets.zero,
+            // Tall enough for the words, whatever the screen or text size.
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              mainAxisExtent: 80 + MediaQuery.textScalerOf(context).scale(46),
+            ),
             children: [
               _QuickCard(
                 icon: Icons.sensors_rounded,
@@ -187,6 +208,8 @@ class TodayScreen extends ConsumerWidget {
           _ExploreSupportSection(counts: pillarCounts),
           const SizedBox(height: 24),
           _CrisisRow(onTap: () => context.push(AppRoutes.crisis)),
+            ],
+          ),
         ],
       ),
     );
@@ -234,6 +257,20 @@ class _MoodCheckInSection extends ConsumerWidget {
                 ),
             ],
           ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            const Image(image: AssetImage('assets/scene/lantern.webp', package: 'core'), width: 18, excludeFromSemantics: true),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                trx('Each day in a row you check in lights a lantern on the lake.',
+                    'በተከታታይ ስሜትዎን በመዘገቡበት በእያንዳንዱ ቀን በሐይቁ ላይ አንድ ፋኖስ ይበራል።'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -391,9 +428,8 @@ class _NextSessionHero extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             FriendSectionLabel(tr('Next session')),
-            FriendGradientCard(
-              gradient: FriendGradients.calm,
-              padding: const EdgeInsets.all(18),
+            FriendSkyCard(
+              time: when,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -418,6 +454,7 @@ class _NextSessionHero extends ConsumerWidget {
                           ],
                         ),
                       ),
+                      const SizedBox(width: 44), // clear of the sun
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -430,11 +467,11 @@ class _NextSessionHero extends ConsumerWidget {
                         if (soon) ...[const FriendLivePulse(size: 6, color: FriendColors.accent), const SizedBox(width: 6)],
                         Icon(Icons.schedule_rounded, size: 14, color: Colors.white.withValues(alpha: 0.95)),
                         const SizedBox(width: 6),
-                        Text(
+                        Flexible(child: Text(
                           until.isNegative ? s.sessionReady : s.startsIn(until.inHours, until.inMinutes.remainder(60).abs()),
                           style: theme.textTheme.labelMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
-                        ),
-                        Text('  ·  ${s.videoTherapy}', style: theme.textTheme.labelMedium?.copyWith(color: Colors.white.withValues(alpha: 0.85))),
+                        )),
+                        Flexible(child: Text('  ·  ${s.videoTherapy}', maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium?.copyWith(color: Colors.white.withValues(alpha: 0.85)))),
                       ],
                     ),
                   ),
@@ -446,8 +483,8 @@ class _NextSessionHero extends ConsumerWidget {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white,
                             backgroundColor: Colors.transparent,
-                            side: BorderSide(color: Colors.white.withValues(alpha: 0.6)),
-                          ),
+                            side: BorderSide(color: Colors.white.withValues(alpha: 0.6), width: 2),
+                          ).merge(friendChunkyStyle(lipColor: Colors.white.withValues(alpha: 0.35))),
                           onPressed: () => context.push(AppRoutes.appts),
                           child: Text(tr('Manage')),
                         ),
@@ -457,24 +494,27 @@ class _NextSessionHero extends ConsumerWidget {
                         child: FilledButton(
                           style: FilledButton.styleFrom(
                             backgroundColor: Colors.white,
-                            foregroundColor: FriendColors.aquaDeep,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            foregroundColor: FriendColors.primaryDeep,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            disabledBackgroundColor: Colors.white.withValues(alpha: 0.88),
+                            disabledForegroundColor: FriendColors.textSecondary,
                           ),
                           // One tap straight into the call; locked until 15 min before.
                           onPressed: canJoin ? () => context.push('${AppRoutes.appts}/${appt['id']}/room') : null,
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(canJoin ? Icons.videocam_rounded : Icons.lock_clock_outlined, size: 18),
-                              const SizedBox(width: 6),
+                              if (canJoin) ...[const Icon(Icons.videocam_rounded, size: 18), const SizedBox(width: 6)],
                               Flexible(
-                                child: Text(
-                                  canJoin
-                                      ? s.join
-                                      : trx('Opens ${opensAt == null ? '' : trDate('h:mm a', opensAt)}',
-                                          '${opensAt == null ? '' : trDate('h:mm a', opensAt)} ላይ ይከፈታል'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    canJoin
+                                        ? s.join
+                                        : trx('Opens ${opensAt == null ? '' : trDate('h:mm a', opensAt)}',
+                                            '${opensAt == null ? '' : trDate('h:mm a', opensAt)} ላይ ይከፈታል'),
+                                    maxLines: 1,
+                                  ),
                                 ),
                               ),
                             ],

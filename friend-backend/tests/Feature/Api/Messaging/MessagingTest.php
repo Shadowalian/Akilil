@@ -50,6 +50,23 @@ class MessagingTest extends TestCase
         $this->assertDatabaseHas('conversations', ['id' => $this->direct->id]);
     }
 
+    /** Apps up to 1.0.0+11 send a clock reading as the id: every message was refused. */
+    public function test_a_message_from_an_older_app_is_not_refused_over_its_id(): void
+    {
+        $this->actingAs($this->alice)->postJson("/api/conversations/{$this->direct->id}/messages", [
+            'message_type' => 'text', 'content' => 'Hello', 'client_uuid' => '1798340947123456',
+        ])->assertCreated();
+        $this->assertSame('Hello', $this->actingAs($this->bob)->getJson("/api/conversations/{$this->direct->id}/messages")->json('data.0.content_encrypted'));
+    }
+
+    public function test_the_same_message_sent_twice_arrives_once(): void
+    {
+        $body = ['message_type' => 'text', 'content' => 'Once', 'client_uuid' => (string) \Illuminate\Support\Str::uuid()];
+        $first = $this->actingAs($this->alice)->postJson("/api/conversations/{$this->direct->id}/messages", $body)->assertCreated()->json('id');
+        $this->actingAs($this->alice)->postJson("/api/conversations/{$this->direct->id}/messages", $body)->assertOk()->assertJsonPath('id', $first);
+        $this->assertSame(1, \App\Models\Message::count());
+    }
+
     public function test_non_participant_cannot_send_message(): void
     {
         $eve = User::factory()->create(['role' => 'user']);
@@ -59,6 +76,13 @@ class MessagingTest extends TestCase
                 'message_type' => 'text', 'content' => 'sneaky',
             ])
             ->assertForbidden();
+    }
+
+    public function test_a_new_conversation_without_messages_opens(): void
+    {
+        $token = $this->alice->createToken('test')->plainTextToken;
+        $this->withToken($token)->getJson("/api/conversations/{$this->direct->id}/messages")
+            ->assertOk()->assertJsonPath('data', []);
     }
 
     public function test_message_history_returns_in_descending_order(): void
@@ -112,6 +136,17 @@ class MessagingTest extends TestCase
         ]);
         $res2->assertOk();
         $this->assertEquals($id1, $res2->json('id'));
+    }
+
+    public function test_the_message_list_says_who_sent_each_message(): void
+    {
+        $this->actingAs($this->alice)
+            ->postJson("/api/conversations/{$this->direct->id}/messages", ['content' => 'From Alice'])->assertCreated();
+
+        $this->actingAs($this->bob)->getJson("/api/conversations/{$this->direct->id}/messages")
+            ->assertOk()
+            ->assertJsonPath('data.0.content_encrypted', 'From Alice')
+            ->assertJsonPath('data.0.sender.id', $this->alice->id);
     }
 
     public function test_a_client_cannot_cold_message_a_stranger_but_can_message_their_professional(): void

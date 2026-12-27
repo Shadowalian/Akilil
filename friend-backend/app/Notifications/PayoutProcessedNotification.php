@@ -3,19 +3,17 @@
 namespace App\Notifications;
 
 use App\Models\Payout;
-use Illuminate\Bus\Queueable;
+use App\Notifications\Channels\PushChannel;
+use App\Notifications\Messages\AkililMail;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
-class PayoutProcessedNotification extends Notification
+class PayoutProcessedNotification extends AkililNotification
 {
-    use Queueable;
-
     public function __construct(public Payout $payout) {}
 
     public function via($notifiable): array
     {
-        return ['database', 'mail'];
+        return ['database', 'mail', PushChannel::class];
     }
 
     public function toArray($notifiable): array
@@ -28,11 +26,23 @@ class PayoutProcessedNotification extends Notification
         ];
     }
 
+    public function toPush($notifiable): array
+    {
+        return [
+            'title' => __('Your payout was sent'),
+            'body'  => __('Open Akilil for the details.'),
+            'data'  => ['type' => 'payout_processed'],
+        ];
+    }
+
     public function toMail($notifiable): MailMessage
     {
-        $amount = number_format($this->payout->amount_cents / 100, 2);
-        return (new MailMessage)
+        return (new AkililMail($notifiable))
             ->subject('Your Akilil payout was sent')
-            ->line("Your payout of {$amount} {$this->payout->currency} has been processed.");
+            ->title('Your money is on its way')
+            ->scene('day')
+            ->line('We sent your payout. Thank you for the care you give.')
+            ->card('Payout', number_format($this->payout->amount_cents / 100, 2)." {$this->payout->currency}")
+            ->action('See my earnings', AkililMail::site('/pro/#/earnings'));
     }
 }

@@ -12,6 +12,21 @@ class UnconfiguredGateway implements PaymentGateway
 {
     private const MESSAGE = 'Payments are not set up yet. Please try again later.';
 
+    public function name(): string
+    {
+        return 'none';
+    }
+
+    public function isTest(): bool
+    {
+        return false;
+    }
+
+    public function verify(string $reference): VerifiedPayment
+    {
+        throw new GatewayException(self::MESSAGE);
+    }
+
     public function createCheckoutSession(
         int $amountCents,
         string $currency,

@@ -41,6 +41,7 @@ class AdminPanelProvider extends PanelProvider
             ->favicon(asset('brand/akilil-mark.svg'))
             ->login(\App\Filament\Pages\Auth\Login::class)
             ->passwordReset()
+            ->profile(\App\Filament\Pages\Auth\EditProfile::class, isSimple: false)
             ->darkMode(false)
             ->defaultThemeMode(ThemeMode::Light)
             ->font('Geist', provider: \Filament\FontProviders\LocalFontProvider::class)

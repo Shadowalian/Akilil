@@ -14,6 +14,7 @@ import 'package:core/core.dart';
 final _goalsProvider =
 
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
 
   final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/goals');
 
@@ -26,6 +27,7 @@ final _goalsProvider =
 final _habitsProvider =
 
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
 
   final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/habits');
 
@@ -291,7 +293,7 @@ class _Section extends StatelessWidget {
 
             padding: EdgeInsets.symmetric(vertical: 20),
 
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            child: FriendLoader(),
 
           ),
 

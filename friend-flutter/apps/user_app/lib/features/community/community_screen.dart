@@ -9,6 +9,7 @@ import '../../router.dart';
 
 final _channelsProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   final res = await dio.get<Map<String, dynamic>>('/community/channels');
   return ((res.data?['data'] as List?) ?? const [])

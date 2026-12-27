@@ -28,6 +28,8 @@ class UserResource extends JsonResource
             'two_factor_enabled' => (bool) $this->totp_enabled,
             'has_recovery_codes' => ! empty($this->totp_recovery_codes),
             'is_professional'    => $this->role === 'professional',
+            // pending (nothing sent yet) | in_review | approved | rejected | revoked
+            'professional_status' => $this->role === 'professional' ? $this->professionalProfile?->verification_status : null,
             'is_admin'           => method_exists($this->resource, 'hasAnyRole') && $this->hasAnyRole(['admin', 'support', 'moderator']),
             'created_at'         => optional($this->created_at)?->toIso8601String(),
         ];

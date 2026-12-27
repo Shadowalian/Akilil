@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:intl/intl.dart';
 import 'package:friend_user/l10n/tr.dart';
 import 'package:dio/dio.dart';
@@ -10,6 +12,7 @@ import 'package:core/core.dart';
 import '../../l10n/app_locale.dart';
 import '../../router.dart';
 import 'booking_care_section.dart';
+import 'join_state.dart';
 
 
 
@@ -239,15 +242,23 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         _SessionMode.video => 'video',
       };
 
+  /// Opens the wallet, then shows the new balance here. True when paid.
+  Future<bool> _openWallet({int? needed}) async {
+    final paid = await context.push<bool>(needed == null ? AppRoutes.wallet : '${AppRoutes.wallet}?need=$needed');
+    if (mounted) ref.invalidate(_bookingWalletProvider);
+    return paid == true;
+  }
+
   Future<void> _book() async {
     final pro = _pro;
     // Only a slot the server offered can be booked: send its exact instant.
     final scheduledAt = _selectedSlotUtc;
     if (pro == null || !_timesValid || scheduledAt == null || !_care.isValid) return;
     setState(() => _busy = true);
+    var paid = false;
     try {
       final dio = ref.read(dioProvider);
-      await dio.post('/appointments', data: {
+      final res = await dio.post<Map<String, dynamic>>('/appointments', data: {
         'professional_user_id': pro.userId,
         'scheduled_at': scheduledAt,
         'duration_minutes': _durationMinutes,
@@ -257,7 +268,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         if (_note.text.trim().isNotEmpty) 'client_note': _note.text.trim(),
       });
       if (!mounted) return;
-      await _showConfirmation(pro: pro);
+      await _showConfirmation(pro: pro, waiting: awaitsProfessional(res.data ?? const {}));
       if (!mounted) return;
       context.go('/appointments');
     } on DioException catch (e) {
@@ -266,7 +277,11 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(tr('Add funds to your wallet'))),
         );
-        context.push(AppRoutes.wallet);
+        final info = e.response?.data;
+        final required = info is Map ? info['required_cents'] as num? : null;
+        final balance = info is Map ? info['balance_cents'] as num? : null;
+        // They already asked to book: once paid, finish it for them.
+        paid = await _openWallet(needed: required == null ? null : (required - (balance ?? 0)).toInt());
         return;
       }
       final data = e.response?.data;
@@ -282,10 +297,11 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       );
     } finally {
       if (mounted) setState(() => _busy = false);
+      if (mounted && paid) unawaited(_book());
     }
   }
 
-  Future<void> _showConfirmation({required _ProSummary pro}) {
+  Future<void> _showConfirmation({required _ProSummary pro, required bool waiting}) {
     final when = _localStart;
     final end = when.add(Duration(minutes: _durationMinutes));
     final dateLabel = trDate('EEEE, MMM d', when);
@@ -311,13 +327,16 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                   height: 52,
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(color: FriendColors.successLight, shape: BoxShape.circle),
-                  child: const Icon(Icons.check_rounded, color: FriendColors.success, size: 28),
+                  child: Icon(waiting ? Icons.hourglass_top_rounded : Icons.check_rounded, color: FriendColors.success, size: 28),
                 ),
                 const SizedBox(height: 16),
-                Text(tr('Session scheduled'), style: theme.textTheme.headlineMedium),
+                Text(waiting ? trx('Request sent', 'ጥያቄዎ ተልኳል') : tr('Session scheduled'), style: theme.textTheme.headlineMedium),
                 const SizedBox(height: 6),
                 Text(
-                  tr('We will remind you before it starts. You can join from Sessions.'),
+                  waiting
+                      ? trx('This session is free, so ${pro.displayName} has to accept it first. We will tell you as soon as they answer.',
+                          'ይህ ቆይታ ነጻ ስለሆነ መጀመሪያ ${pro.displayName} መቀበል አለባቸው። ምላሽ እንደሰጡ እናሳውቅዎታለን።')
+                      : tr('We will remind you before it starts. You can join from Sessions.'),
                   style: theme.textTheme.bodyMedium?.copyWith(color: FriendColors.textSecondary),
                 ),
                 const SizedBox(height: 20),
@@ -377,7 +396,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                     if (_proLoading)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 32),
-                        child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+                        child: FriendLoader(),
                       )
                     else if (_proLoadError != null)
                       Text(_proLoadError!, style: theme.textTheme.bodyMedium?.copyWith(color: FriendColors.error))
@@ -420,7 +439,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                     if (_slotsLoading)
                       const Padding(
                         padding: EdgeInsets.all(16),
-                        child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+                        child: FriendLoader(),
                       )
                     else if (_daySlots.isEmpty)
                       Container(
@@ -485,7 +504,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                           balance: cur == 'ETB' ? s.priceEtb(bal) : '$bal $cur',
                           low: cents < sessionCents,
                           changeLabel: cents < sessionCents ? tr('Top up') : s.changePayment,
-                          onChange: () => context.push(AppRoutes.wallet),
+                          onChange: () => _openWallet(needed: cents < sessionCents ? sessionCents - cents : null),
                         );
                       },
                     ),
@@ -508,7 +527,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       busy: _busy,
                       onPressed: canConfirm ? _book : null,
                       label: canConfirm
-                          ? s.confirmAndPay(totalMajor)
+                          ? (sessionCents == 0 ? trx('Ask for this free session', 'ይህን ነጻ ቆይታ ይጠይቁ') : s.confirmAndPay(totalMajor))
                           : _care.problem ?? (_selectedSlotUtc == null ? tr('Pick a time') : s.unavailable),
                     ),
                   ),

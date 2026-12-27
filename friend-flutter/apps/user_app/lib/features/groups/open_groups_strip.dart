@@ -10,6 +10,7 @@ typedef _GroupQuery = ({int? professionalUserId, String? category});
 
 final _openGroupsProvider =
     FutureProvider.autoDispose.family<List<Map<String, dynamic>>, _GroupQuery>((ref, q) async {
+  ref.keepFresh();
   final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/therapy-groups', queryParameters: {
     'discover': true,
     'per_page': 10,

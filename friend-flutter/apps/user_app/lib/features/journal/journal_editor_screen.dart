@@ -111,7 +111,7 @@ class _JournalEditorScreenState extends ConsumerState<JournalEditorScreen> {
   Widget build(BuildContext context) {
     if (_loading) {
       return const FriendTabScaffold(
-        body: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        body: FriendLoader(),
       );
     }
 

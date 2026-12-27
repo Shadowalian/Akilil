@@ -15,8 +15,27 @@ return [
      */
     'demo_mode' => (bool) env('AKILIL_DEMO_MODE', false) && env('APP_ENV') !== 'production',
 
-    // Development only: use the test payment gateway even if keys exist.
-    'payment_fake' => env('FRIEND_PAYMENT_FAKE') === '1',
+    // 'test': payments are checked end to end but no real money moves. They
+    // are simulated and always succeed, unless chapa_test_pages is on.
+    // 'live': real money. Unset means test on a developer machine and live
+    // anywhere else, so production is never in test mode by accident.
+    'payments_mode' => env('PAYMENTS_MODE'),
+
+    // In test mode with a CHAPA_TEST_ key: use Chapa's own test pages.
+    'chapa_test_pages' => (bool) env('CHAPA_TEST_PAGES', false),
+
+    // Used to write times in emails for people whose time zone we don't know.
+    'default_timezone' => env('AKILIL_DEFAULT_TIMEZONE', 'Africa/Addis_Ababa'),
+
+    'admin' => [
+        // Staff must use an authenticator app. Turn it on as soon as the
+        // panel is on HTTPS (the production template does).
+        'require_2fa' => filter_var(env('ADMIN_REQUIRE_2FA', false), FILTER_VALIDATE_BOOLEAN),
+
+        // First admin, created by db:seed only while there is no admin.
+        'bootstrap_email'    => env('BOOTSTRAP_ADMIN_EMAIL'),
+        'bootstrap_password' => env('BOOTSTRAP_ADMIN_PASSWORD'),
+    ],
 
     /* ---- Age & family ---------------------------------------------- */
 

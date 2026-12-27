@@ -1,0 +1,52 @@
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/geist@1.3.1/dist/fonts/geist-sans/style.min.css">
+<link rel="stylesheet" href="css/akilil-meet.css?v=akilil4">
+<meta name="theme-color" content="#CC4A0A">
+<script>
+(function () {
+  try {
+    if (typeof interfaceConfig !== 'undefined') {
+      interfaceConfig.APP_NAME = 'Akilil Meet';
+      interfaceConfig.NATIVE_APP_NAME = 'Akilil';
+      interfaceConfig.PROVIDER_NAME = 'Akilil';
+      interfaceConfig.SHOW_JITSI_WATERMARK = false;
+      interfaceConfig.SHOW_WATERMARK_FOR_GUESTS = false;
+      interfaceConfig.DEFAULT_LOGO_URL = 'images/akilil-logo.svg';
+      interfaceConfig.DEFAULT_WELCOME_PAGE_LOGO_URL = 'images/akilil-logo.svg';
+    }
+  } catch (e) {}
+
+  function injectMark() {
+    var page = document.getElementById('welcome_page');
+    if (!page) return;
+    var container = page.querySelector('.header-container');
+    if (!container || container.querySelector('.akilil-welcome-mark')) return;
+    var mark = document.createElement('img');
+    mark.className = 'akilil-welcome-mark';
+    mark.src = 'images/akilil-logo.svg';
+    mark.alt = 'Akilil';
+    mark.width = 56;
+    mark.height = 56;
+    var title = container.querySelector('.header-text-title');
+    if (title) container.insertBefore(mark, title);
+    else container.insertBefore(mark, container.firstChild);
+
+    var btn = document.getElementById('enter_room_button');
+    if (btn && /start meeting/i.test(btn.textContent || '')) {
+      btn.textContent = 'Start';
+    }
+  }
+
+  function scrub() {
+    injectMark();
+    try { document.title = 'Akilil Meet'; } catch (e) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', scrub);
+  } else {
+    scrub();
+  }
+  setInterval(scrub, 800);
+})();
+</script>

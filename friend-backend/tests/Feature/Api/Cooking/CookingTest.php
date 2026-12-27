@@ -261,7 +261,7 @@ class CookingTest extends TestCase
     public function test_group_therapy_is_adults_only_unless_the_host_says_otherwise(): void
     {
         $guide = $this->pro('spiritual-psychiatry');
-        $id = $this->actingAs($guide)->postJson('/api/therapy-groups', ['title' => 'Grief circle'])
+        $id = $this->actingAs($guide)->postJson('/api/therapy-groups', ['title' => 'Grief circle', 'is_open' => true])
             ->assertCreated()->assertJsonPath('group.min_age', 18)->assertJsonPath('group.category.slug', 'spiritual-psychiatry')->json('group.id');
 
         $teen = User::factory()->create(['role' => 'user', 'date_of_birth' => now()->subYears(15), 'guardian_user_id' => $this->adult()->id]);

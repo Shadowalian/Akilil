@@ -65,7 +65,9 @@ class Login extends BaseLogin
             $this->throwFailureValidationException();
         }
 
-        if ($user->totp_enabled) {
+        // Skip authenticator unless ADMIN_REQUIRE_2FA is on and the account has TOTP.
+        $require2fa = (bool) config('akilil.admin.require_2fa');
+        if ($require2fa && $user->totp_enabled) {
             $this->verifySecondFactor($user, (string) ($data['code'] ?? ''));
         }
 

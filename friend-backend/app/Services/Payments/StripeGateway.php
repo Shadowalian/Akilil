@@ -28,6 +28,34 @@ class StripeGateway implements PaymentGateway
         private readonly string $apiBase = 'https://api.stripe.com/v1',
     ) {}
 
+    public function name(): string
+    {
+        return 'stripe';
+    }
+
+    public function isTest(): bool
+    {
+        return str_starts_with($this->secretKey, 'sk_test_');
+    }
+
+    public function verify(string $reference): VerifiedPayment
+    {
+        $res = Http::withToken($this->secretKey)->get("{$this->apiBase}/checkout/sessions/{$reference}");
+        if ($res->failed()) {
+            throw new GatewayException('The payment could not be checked yet. Please try again.');
+        }
+
+        return new VerifiedPayment(
+            status: match (true) {
+                $res->json('payment_status') === 'paid' => VerifiedPayment::SUCCEEDED,
+                $res->json('status') === 'expired'      => VerifiedPayment::FAILED,
+                default                                 => VerifiedPayment::PENDING,
+            },
+            amountCents: (int) $res->json('amount_total'),
+            currency: strtoupper((string) $res->json('currency')),
+        );
+    }
+
     public function createCheckoutSession(
         int $amountCents,
         string $currency,

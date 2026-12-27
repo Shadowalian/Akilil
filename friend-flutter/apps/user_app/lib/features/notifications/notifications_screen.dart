@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 final _notificationsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
   final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/notifications', queryParameters: {'per_page': 50});
   return ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
 });
@@ -31,13 +32,29 @@ _Presented _present(Map<String, dynamic> n) {
   return switch (type) {
     'booking_confirmed' => _Presented(Icons.event_available_rounded, FriendColors.primary, tr('Session booked'),
         trx('With $pro${at.isEmpty ? '' : ' · $at'}', 'ከ$pro ጋር${at.isEmpty ? '' : ' · $at'}'), '/appointments', 'Sessions'),
+    'booking_declined' => _Presented(Icons.event_busy_rounded, FriendColors.coral, trx('Request declined', 'ጥያቄዎ ተቀባይነት አላገኘም'),
+        trx('$pro cannot take this session${at.isEmpty ? '' : ' · $at'}', '$pro ይህን ቆይታ መቀበል አይችሉም${at.isEmpty ? '' : ' · $at'}'), '/appointments', 'Sessions'),
+    'booking_cancelled' => _Presented(Icons.event_busy_rounded, FriendColors.coral, trx('Session cancelled', 'ቆይታው ተሰርዟል'),
+        [
+          trx('With $pro', 'ከ$pro ጋር'),
+          if (at.isNotEmpty) at,
+          if (((data['refunded_cents'] as num?) ?? 0) > 0)
+            trx('${formatMoney(data['refunded_cents'] as num, data['currency'] as String?)} is back in your wallet',
+                '${formatMoney(data['refunded_cents'] as num, data['currency'] as String?)} ወደ ቦርሳዎ ተመልሷል'),
+        ].join(' · '), '/appointments', 'Sessions'),
     'reminder_24h' => _Presented(Icons.alarm_rounded, FriendColors.accentDeep, tr('Your session is tomorrow'),
         at.isEmpty ? tr('Check your sessions for the time.') : at, '/appointments', 'Sessions'),
     'reminder_1h' => _Presented(Icons.videocam_rounded, FriendColors.coral, tr('Your session starts in an hour'),
         tr('Open the waiting room a few minutes early.'), appt == null ? '/appointments' : '/appointments/$appt/room', 'Sessions'),
+    'reminder_10m' => _Presented(Icons.videocam_rounded, FriendColors.coral, trx('Your session starts in 10 minutes', 'ቆይታዎ ከ10 ደቂቃ በኋላ ይጀምራል'),
+        trx('The room is open. Tap to join.', 'ክፍሉ ክፍት ነው። ለመቀላቀል ይንኩ።'), appt == null ? '/appointments' : '/appointments/$appt/room', 'Sessions'),
+    'session_started' => _Presented(Icons.videocam_rounded, FriendColors.coral, trx('Your session is starting', 'ቆይታዎ እየጀመረ ነው'),
+        trx('Tap to join the video call.', 'የቪዲዮ ጥሪውን ለመቀላቀል ይንኩ።'), appt == null ? '/appointments' : '/appointments/$appt/room', 'Sessions'),
     'new_message' => _Presented(Icons.forum_rounded, FriendColors.wood, tr('New message'),
         (data['preview'] ?? tr('You have a new message.')).toString(),
         data['conversation_id'] == null ? '/messages' : '/messages/${data['conversation_id']}', 'Messages'),
+    'group_invitation' => _Presented(Icons.groups_rounded, FriendColors.primary, trx('Group invitation', 'የቡድን ግብዣ'),
+        (data['body'] ?? data['message'] ?? trx('You are invited to a group. Tap to see it.', 'ወደ ቡድን ተጋብዘዋል። ለማየት ይንኩ።')).toString(), '/groups', 'Sessions'),
     _ => _Presented(Icons.notifications_rounded, FriendColors.primary, tr('Update'),
         (data['message'] ?? data['body'] ?? tr('Something changed on your account.')).toString(), null, 'Account'),
   };
@@ -87,7 +104,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       body: async.when(
         loading: () => const Padding(
           padding: EdgeInsets.all(40),
-          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          child: FriendLoader(),
         ),
         error: (_, _) => FriendEmptyState(
           icon: Icons.cloud_off_outlined,

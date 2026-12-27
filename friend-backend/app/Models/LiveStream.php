@@ -15,7 +15,7 @@ class LiveStream extends Model
     protected $fillable = [
         'professional_user_id', 'category_id', 'recipe_id',
         'title', 'description', 'cover_image_path',
-        'status', 'scheduled_at', 'started_at', 'ended_at', 'room_name',
+        'status', 'scheduled_at', 'started_at', 'ended_at', 'host_seen_at', 'room_name',
         'allow_comments', 'allow_gifts',
         'peak_viewers', 'total_viewers', 'likes_count', 'gifts_total_cents',
     ];
@@ -26,6 +26,7 @@ class LiveStream extends Model
             'scheduled_at' => 'datetime',
             'started_at'   => 'datetime',
             'ended_at'     => 'datetime',
+            'host_seen_at' => 'datetime',
             'allow_comments' => 'boolean',
             'allow_gifts'    => 'boolean',
             'peak_viewers'   => 'integer',
@@ -58,6 +59,13 @@ class LiveStream extends Model
     public function events(): HasMany
     {
         return $this->hasMany(LiveStreamEvent::class);
+    }
+
+    /** On air, but the host's app has been silent for ten minutes. */
+    public function isForgotten(): bool
+    {
+        return $this->status === 'live'
+            && ($this->host_seen_at ?? $this->started_at ?? $this->created_at)?->lt(now()->subMinutes(10));
     }
 
     public function isLive(): bool

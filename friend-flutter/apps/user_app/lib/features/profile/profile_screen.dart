@@ -85,6 +85,13 @@ class ProfileScreen extends ConsumerWidget {
             children: [
               FriendMenuTile(icon: Icons.event_outlined, title: s.sessions, onTap: () => context.push(AppRoutes.appts)),
               FriendMenuTile(
+                icon: Icons.chat_bubble_outline_rounded,
+                title: tr('Messages'),
+                subtitle: trx('Write to the professionals you have booked', 'ቀጠሮ ለያዙላቸው ባለሙያዎች ይጻፉ'),
+                trailing: CountOrArrow(ref.watch(unreadMessagesProvider)),
+                onTap: () => context.push(AppRoutes.conversations),
+              ),
+              FriendMenuTile(
                 icon: Icons.family_restroom_rounded,
                 title: tr('Family'),
                 subtitle: tr('Children you book for, session invitations'),
@@ -129,7 +136,7 @@ class ProfileScreen extends ConsumerWidget {
               FriendMenuTile(
                 icon: Icons.groups_2_outlined,
                 title: tr('Group therapy'),
-                subtitle: tr('Join open listening circles'),
+                subtitle: trx('Groups you are invited to, and open ones', 'የተጋበዙባቸው እና ክፍት ቡድኖች'),
                 onTap: () => context.push(AppRoutes.groups),
               ),
               FriendMenuTile(

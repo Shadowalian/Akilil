@@ -41,6 +41,14 @@ against this section.
 
 ## 2. Palette
 
+> **Mobile apps:** the two Flutter apps no longer use the table below. Their
+> palette lives in `friend-flutter/packages/core/lib/src/theme/design_tokens.dart`:
+> blue `#1259C9`, amber `#FFC21A`, brick `#D9603B`, lake `#1786B4`,
+> jacaranda `#7A5BD0`, green `#2F8F57`, on `#F2F5F8` with `#0E1B2E` text.
+> Gradients in the apps are only the sky at dawn, day, dusk or night
+> (`SkyLight` in `quiet_city.dart`). The city picture is rendered from
+> `tools/art3d`. The table still describes the web and admin side.
+
 | Token | Light | Dark | Use |
 |-------|-------|------|-----|
 | `--friend-bg` | `#FFF7F2` (candy cream) | `#101816` | App / page background. Never `#FFFFFF` — softer on the eyes. |

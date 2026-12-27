@@ -3,35 +3,53 @@
 namespace App\Notifications;
 
 use App\Models\Appointment;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
+use App\Notifications\Channels\PushChannel;
+use App\Support\SessionTime;
+use App\Notifications\Messages\AkililMail;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
-class AppointmentReminderNotification extends Notification implements ShouldQueue
+class AppointmentReminderNotification extends AkililNotification
 {
-    use Queueable;
-
     public function __construct(public Appointment $appointment, public string $kind) {}
 
-    /**
-     * Channels wired in Task 4. For Task 3 we ship a stub mail channel
-     * so the queued job has somewhere to send. The broadcast + push
-     * channels are added in Task 4.
-     */
     public function via($notifiable): array
     {
-        return ['mail', 'database'];
+        // An email minutes before the start arrives too late to help.
+        return in_array($this->kind, ['reminder_10m', 'session_started'], true)
+            ? ['database', PushChannel::class]
+            : ['mail', 'database', PushChannel::class];
     }
 
     public function toMail($notifiable): MailMessage
     {
-        $when = $this->appointment->scheduled_at?->toDayDateTimeString() ?? 'soon';
-        $verb = $this->kind === 'reminder_1h' ? 'in 1 hour' : 'in 24 hours';
-        return (new MailMessage)
-            ->subject("Session {$verb} — Akilil")
-            ->line("Your session with {$this->appointment->professional->name} is scheduled for {$when}.")
-            ->line("Join the call from the app 5 minutes before the start time.");
+        $isHost = (int) $notifiable->id === (int) $this->appointment->professional_user_id;
+        $other = $isHost ? $this->appointment->client : $this->appointment->professional;
+        $soon = $this->kind === 'reminder_1h';
+
+        return (new AkililMail($notifiable))
+            ->subject($soon ? 'Your Akilil session starts soon' : 'Your Akilil session is tomorrow')
+            ->title($soon ? 'Your session starts soon' : 'See you tomorrow')
+            ->scene($soon ? 'dawn' : 'night')
+            ->line('Your session'.($other ? " with {$other->name}" : '').' is coming up.')
+            ->at(SessionTime::for($this->appointment, $notifiable))
+            ->action('See my session', AkililMail::site($isHost ? '/pro/#/sessions' : '/#/appointments'))
+            ->note('The room opens in the app 15 minutes before the start.');
+    }
+
+    public function toPush($notifiable): array
+    {
+        return [
+            'title' => match ($this->kind) {
+                'session_started' => __('Your session is starting'),
+                'reminder_10m' => __('Your session starts in 10 minutes'),
+                'reminder_1h' => __('Your session starts soon'),
+                default => __('You have a session tomorrow'),
+            },
+            'body'  => in_array($this->kind, ['reminder_10m', 'session_started'], true)
+                ? __('Tap to join the video call.')
+                : __('Open Akilil to see the time.'),
+            'data'  => ['type' => $this->kind, 'appointment_id' => $this->appointment->id],
+        ];
     }
 
     public function toArray($notifiable): array

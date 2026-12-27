@@ -58,7 +58,7 @@ class AuthController extends ChangeNotifier {
 
   AuthUser? get user => _user;
   bool get isBootstrapping => _bootstrapping;
-  bool? get isAuthenticated => _bootstrapping ? null : _user != null;
+  bool? get isAuthenticated => _user != null ? true : (_bootstrapping ? null : false);
   bool get mustSetup2FA => _user?.needs2FASetup == true;
 
   TokenStorage get _storage => _ref.read(tokenStorageProvider);
@@ -69,27 +69,37 @@ class AuthController extends ChangeNotifier {
   Future<void> _bootstrap() async {
     try {
       final token = await _storage.read();
-      if (token == null || token.isEmpty) {
-        _bootstrapping = false;
-        notifyListeners();
-        return;
+      if (token == null || token.isEmpty) return;
+      // Only the server may end a sign-in. While it cannot be reached, keep
+      // the token and ask again, so nobody has to sign in after an outage.
+      while (!_closed && _user == null) {
+        try {
+          final res = await _dio.get<Map<String, dynamic>>('/me');
+          if (_user == null) _user = AuthUser.fromJson(res.data!);
+        } on DioException catch (e) {
+          final status = e.response?.statusCode;
+          if (status == 401 || status == 403) {
+            if (_user == null) await _storage.clear();
+            return;
+          }
+          await Future<void>.delayed(const Duration(seconds: 3));
+        }
       }
-      final res = await _dio.get<Map<String, dynamic>>('/me');
-      if (res.statusCode == 200 && res.data != null) {
-        _user = AuthUser.fromJson(res.data!);
-      } else {
-        await _storage.clear();
-      }
-    } on DioException {
-      // Network or 401 — clear token so the user lands on the login page.
-      await _storage.clear();
     } on Object {
-      // Bad /me payload shape — don't leave the app stuck mid-bootstrap.
+      // Unreadable storage or profile: start from the sign-in page.
       await _storage.clear();
     } finally {
       _bootstrapping = false;
-      notifyListeners();
+      if (!_closed) notifyListeners();
     }
+  }
+
+  var _closed = false;
+
+  @override
+  void dispose() {
+    _closed = true;
+    super.dispose();
   }
 
   /// `POST /api/auth/login` — server returns token + user; use that so we
@@ -207,7 +217,7 @@ class AuthController extends ChangeNotifier {
   /// `POST /api/auth/logout` — revokes the current token server-side.
   Future<void> logout() async {
     try {
-      await _dio.post('/auth/logout');
+      await _dio.post('/auth/logout', data: {'push_token': ?PushNotices.instance.token});
     } catch (_) {/* swallow — we always clear local state */}
     await _storage.clear();
     _user = null;

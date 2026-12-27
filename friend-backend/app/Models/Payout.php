@@ -14,7 +14,7 @@ class Payout extends Model
     protected $fillable = [
         'professional_user_id', 'amount_cents', 'currency', 'platform_fee_cents',
         'status', 'gateway', 'gateway_payout_id',
-        'scheduled_for', 'processed_at', 'failure_reason',
+        'scheduled_for', 'processed_at', 'failure_reason', 'destination',
     ];
 
     protected function casts(): array

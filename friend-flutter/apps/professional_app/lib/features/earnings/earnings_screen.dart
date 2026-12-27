@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:core/core.dart';
 
+import 'withdraw_sheet.dart';
+
 /// Earnings: what is available to withdraw, where it came from, twelve
 /// weeks of bookings as bars, payouts, and a payout request.
 final _earningsProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
@@ -67,7 +69,16 @@ class EarningsScreen extends ConsumerWidget {
                     style: theme.textTheme.bodyMedium,
                   ),
                 ),
-                data: (data) => _EarningsCard(data: data),
+                data: (data) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (data['test_mode'] == true) ...[
+                      const TestModeBanner(),
+                      const SizedBox(height: 12),
+                    ],
+                    _EarningsCard(data: data),
+                  ],
+                ),
               ),
               const SizedBox(height: FriendLayout.sectionGap),
               FriendSectionLabel(tr('Recent payouts')),
@@ -99,87 +110,53 @@ class EarningsScreen extends ConsumerWidget {
   }
 }
 
-/// Asks how much to withdraw (prefilled with everything available) and
-/// sends the request. The server checks it against the real balance.
-class _RequestPayoutButton extends ConsumerStatefulWidget {
-  const _RequestPayoutButton({
-    required this.availableCents,
-    required this.currency,
-  });
+/// One tap to withdraw. The first time, it asks where to send the money.
+class _WithdrawButton extends ConsumerStatefulWidget {
+  const _WithdrawButton({required this.availableCents, required this.currency});
 
   final int availableCents;
   final String currency;
 
   @override
-  ConsumerState<_RequestPayoutButton> createState() =>
-      _RequestPayoutButtonState();
+  ConsumerState<_WithdrawButton> createState() => _WithdrawButtonState();
 }
 
-class _RequestPayoutButtonState extends ConsumerState<_RequestPayoutButton> {
+class _WithdrawButtonState extends ConsumerState<_WithdrawButton> {
   bool _busy = false;
 
-  Future<void> _request() async {
-    final ctrl = TextEditingController(
-      text: (widget.availableCents / 100).floor().toString(),
-    );
-    final amount = await showDialog<int>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Request payout')),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-            labelText: trx(
-              'Amount (${widget.currency})',
-              'መጠን (${widget.currency})',
-            ),
+  Future<void> _open() async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final payout = await withdraw(
+        context,
+        ref.read(dioProvider),
+        availableCents: widget.availableCents,
+        currency: widget.currency,
+      );
+      if (payout == null || !mounted) return;
+      final to = payout['destination'] as String? ?? '';
+      if (payout['status'] == 'succeeded') friendCelebrate(context);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            payout['status'] == 'succeeded'
+                ? trx('Sent to $to', 'ወደ $to ተልኳል')
+                : trx('On its way to $to', 'ወደ $to በመላክ ላይ ነው'),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(tr('Cancel')),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-            onPressed: () => Navigator.pop(
-              c,
-              ((double.tryParse(ctrl.text.trim()) ?? 0) * 100).round(),
-            ),
-            child: Text(tr('Request')),
-          ),
-        ],
-      ),
-    );
-    if (amount == null || amount <= 0 || !mounted) return;
-    setState(() => _busy = true);
-    String message = tr('Payout request submitted for review.');
-    var ok = true;
-    try {
-      await ref
-          .read(dioProvider)
-          .post('/professional/payouts', data: {'amount_cents': amount});
+      );
     } on DioException catch (e) {
-      ok = false;
-      final data = e.response?.data;
-      message = data is Map && data['message'] is String
-          ? data['message'] as String
-          : tr("Couldn't request a payout.");
-    } catch (_) {
-      ok = false;
-      message = tr("Couldn't request a payout.");
+      messenger.showSnackBar(
+        SnackBar(content: Text(apiErrorMessage(e.response?.data, tr("Couldn't request a payout.")))),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        ref.invalidate(_payoutsProvider);
+        ref.invalidate(_earningsProvider);
+      }
     }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (ok) {
-      ref.invalidate(_payoutsProvider);
-      ref.invalidate(_earningsProvider);
-    }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -192,14 +169,14 @@ class _RequestPayoutButtonState extends ConsumerState<_RequestPayoutButton> {
         disabledBackgroundColor: Colors.white.withValues(alpha: 0.4),
         disabledForegroundColor: Colors.white,
       ),
-      onPressed: widget.availableCents > 0 && !_busy ? _request : null,
+      onPressed: widget.availableCents >= minWithdrawalCents && !_busy ? _open : null,
       child: _busy
           ? const SizedBox(
               width: 20,
               height: 20,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : Text(tr('Request payout')),
+          : Text(trx('Withdraw', 'ገንዘብ ያውጡ')),
     ),
   );
 }
@@ -210,13 +187,7 @@ class _LoadingCard extends StatelessWidget {
   Widget build(BuildContext context) => const CandyCard(
     child: SizedBox(
       height: 200,
-      child: Center(
-        child: SizedBox(
-          width: 22,
-          height: 22,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-      ),
+      child: FriendLoader(),
     ),
   );
 }
@@ -246,18 +217,35 @@ class _EarningsCard extends StatelessWidget {
     }
     final maxWeek = weeks.fold<double>(0, (a, b) => b > a ? b : a);
 
-    Widget source(String label, Object? cents) => Row(
-      children: [
-        Expanded(child: Text(label, style: theme.textTheme.bodySmall)),
-        Text(
-          formatMoney(cents as num?, currency),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: FriendColors.textPrimary,
-            fontFeatures: friendTabular,
+    final sources = [
+      (tr('Sessions'), Icons.videocam_rounded, FriendColors.aqua, bySource['sessions'] as num? ?? 0),
+      (tr('Groups'), Icons.groups_2_rounded, FriendColors.lavender, bySource['groups'] as num? ?? 0),
+      (tr('Gifts'), Icons.card_giftcard_rounded, FriendColors.live, bySource['gifts'] as num? ?? 0),
+    ];
+    final sourceTotal = sources.fold<num>(0, (a, s) => a + s.$4);
+    Widget source((String, IconData, Color, num) s) => Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Row(
+            children: [
+              FriendIconTile(icon: s.$2, color: s.$3, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(s.$1, style: theme.textTheme.titleSmall)),
+                        Text(formatMoney(s.$4, currency), style: theme.textTheme.titleSmall?.copyWith(fontFeatures: friendTabular)),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    FriendProgressBar(value: sourceTotal > 0 ? s.$4 / sourceTotal : 0, color: s.$3, height: 12),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
-    );
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -275,11 +263,13 @@ class _EarningsCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                formatMoney(available, currency),
-                style: theme.textTheme.displaySmall?.copyWith(
-                  color: Colors.white,
-                  fontFeatures: friendTabular,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: FriendCountUp(
+                  value: available.toDouble(),
+                  format: (v) => formatMoney(v.round(), currency),
+                  style: theme.textTheme.displaySmall?.copyWith(color: Colors.white, fontFeatures: friendTabular),
                 ),
               ),
               const SizedBox(height: 2),
@@ -290,7 +280,7 @@ class _EarningsCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
-              _RequestPayoutButton(
+              _WithdrawButton(
                 availableCents: available,
                 currency: currency,
               ),
@@ -303,12 +293,9 @@ class _EarningsCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              source(tr('Sessions'), bySource['sessions']),
-              const SizedBox(height: 6),
-              source(tr('Groups'), bySource['groups']),
-              const SizedBox(height: 6),
-              source(tr('Gifts'), bySource['gifts']),
-              const Divider(height: 32),
+              for (final e in sources) source(e),
+              const Divider(height: 20, thickness: 2, color: FriendColors.border),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
@@ -327,7 +314,7 @@ class _EarningsCard extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               SizedBox(
-                height: 120,
+                height: 140,
                 child: maxWeek <= 0
                     ? Center(
                         child: Text(
@@ -352,13 +339,13 @@ class _EarningsCard extends StatelessWidget {
                                     toY: weeks[i] <= 0
                                         ? maxWeek * 0.02
                                         : weeks[i],
-                                    width: 14,
+                                    width: 18,
                                     color: weeks[i] <= 0
                                         ? FriendColors.recessed
                                         : (i == 11
                                               ? FriendColors.orange
                                               : FriendColors.aqua),
-                                    borderRadius: BorderRadius.circular(4),
+                                    borderRadius: BorderRadius.circular(7),
                                   ),
                                 ],
                               ),
@@ -395,7 +382,7 @@ class _PayoutTile extends StatelessWidget {
     final createdAt = DateTime.tryParse(payout['created_at'] as String? ?? '');
     final (label, color) = switch (status) {
       'sent' || 'succeeded' => (tr('Paid'), FriendColors.success),
-      'failed' => (tr('Failed'), FriendColors.error),
+      'failed' || 'cancelled' => (tr('Failed'), FriendColors.error),
       'approved' || 'processing' => (tr('Processing'), FriendColors.warning),
       _ => (tr('Requested'), FriendColors.textSecondary),
     };
@@ -417,6 +404,13 @@ class _PayoutTile extends StatelessWidget {
                   Text(
                     trDate('d MMM y', createdAt.toLocal()),
                     style: theme.textTheme.bodySmall,
+                  ),
+                if (payout['destination'] is String)
+                  Text(payout['destination'] as String, style: theme.textTheme.bodySmall),
+                if (status == 'failed' && payout['failure_reason'] is String)
+                  Text(
+                    payout['failure_reason'] as String,
+                    style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.error),
                   ),
               ],
             ),

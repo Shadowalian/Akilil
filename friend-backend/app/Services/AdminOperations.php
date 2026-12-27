@@ -240,6 +240,10 @@ class AdminOperations
 
     private function requirePayoutStatus(Payout $payout, array $allowed): void
     {
+        // Sending it by hand as well would pay the person twice.
+        if ($payout->status === 'processing' && in_array($payout->gateway, ['chapa', 'chapa_test'], true)) {
+            throw new \DomainException('Chapa is sending this payout; it updates by itself. If it is stuck, resolve it in the Chapa dashboard.');
+        }
         if (! in_array($payout->status, $allowed, true)) {
             throw new \DomainException('This payout is already '.$payout->status.'.');
         }
@@ -260,6 +264,7 @@ class AdminOperations
         }
         DB::transaction(function () use ($user, $reason) {
             $user->tokens()->delete();
+            $user->devices()->delete();
             DB::table('sessions')->where('user_id', $user->id)->delete();
             $user->professionalProfile?->update(['is_accepting_clients' => false]);
             $user->delete();
@@ -290,6 +295,7 @@ class AdminOperations
             'totp_confirmed_at'   => null,
         ])->save();
         $user->tokens()->delete();
+        $user->devices()->delete();
     }
 
     /** Give or take staff roles. An admin cannot demote the last admin. */

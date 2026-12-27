@@ -3,10 +3,22 @@
 namespace App\Http\Requests\Api\Messaging;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 
 class SendMessageRequest extends FormRequest
 {
     public function authorize(): bool { return true; }
+
+    /**
+     * client_uuid only guards against sending twice. Apps up to 1.0.0+11 send
+     * a clock reading there: ignore it, never refuse the message over it.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('client_uuid') && ! Str::isUuid($this->input('client_uuid'))) {
+            $this->merge(['client_uuid' => null]);
+        }
+    }
 
     public function rules(): array
     {

@@ -68,6 +68,7 @@ class PayoutResource extends Resource
                     Infolists\Components\TextEntry::make('status')->badge()->color(fn ($state) => self::statusColor($state))
                         ->formatStateUsing(fn ($state) => self::LABELS[$state] ?? $state),
                     Infolists\Components\TextEntry::make('created_at')->label('Requested')->dateTime(),
+                    Infolists\Components\TextEntry::make('destination')->label('Sent to')->placeholder('—'),
                     Infolists\Components\TextEntry::make('gateway')->label('Sent via')->placeholder('—'),
                     Infolists\Components\TextEntry::make('gateway_payout_id')->label('Reference')->placeholder('—')->copyable(),
                     Infolists\Components\TextEntry::make('processed_at')->dateTime()->placeholder('—'),

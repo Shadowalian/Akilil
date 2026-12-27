@@ -62,6 +62,7 @@ class EarningsController extends Controller
             'total_cents' => $total,
             'currency'    => $user->professionalProfile?->currency ?: config('akilil.currency'),
             'series'      => $series,
+            'test_mode'   => app(\App\Services\Payments\PaymentGateway::class)->isTest(),
         ]);
     }
 }

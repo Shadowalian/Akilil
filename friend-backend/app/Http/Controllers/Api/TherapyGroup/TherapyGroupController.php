@@ -13,7 +13,8 @@ class TherapyGroupController extends Controller
 {
     /**
      * GET /api/therapy-groups
-     * Clients: open active groups (optional ?professional_user_id=).
+     * Clients: open groups, plus private ones they are in or invited to
+     * (optional ?professional_user_id=).
      * Pros: their own groups including archived unless ?status=active.
      */
     public function index(Request $request): JsonResponse
@@ -27,7 +28,7 @@ class TherapyGroupController extends Controller
                 $q->where('status', $status);
             }
         } else {
-            $q->open();
+            $q->visibleToClient($user);
             if ($proId = $request->query('professional_user_id')) {
                 $q->where('professional_user_id', (int) $proId);
             }
@@ -39,13 +40,13 @@ class TherapyGroupController extends Controller
 
         $groups = $q->orderByDesc('id')->paginate((int) $request->query('per_page', 20));
 
-        $memberGroupIds = TherapyGroupMember::where('user_id', $user->id)
-            ->where('status', 'active')
-            ->pluck('therapy_group_id')
-            ->all();
+        $mine = TherapyGroupMember::where('user_id', $user->id)
+            ->whereIn('therapy_group_id', collect($groups->items())->pluck('id'))
+            ->pluck('status', 'therapy_group_id');
 
-        $data = collect($groups->items())->map(function (TherapyGroup $g) use ($memberGroupIds, $request) {
-            $g->is_member = in_array($g->id, $memberGroupIds, true);
+        $data = collect($groups->items())->map(function (TherapyGroup $g) use ($mine, $request) {
+            $g->is_member = $mine->get($g->id) === 'active';
+            $g->is_invited = $mine->get($g->id) === 'invited';
 
             return (new TherapyGroupResource($g))->toArray($request);
         });
@@ -86,7 +87,9 @@ class TherapyGroupController extends Controller
             'title' => $data['title'],
             'description' => $data['description'] ?? null,
             'max_members' => $data['max_members'] ?? 12,
-            'is_open' => $data['is_open'] ?? true,
+            // Private unless the host says otherwise. A cooking class is
+            // something people sign up for, so it starts open.
+            'is_open' => $data['is_open'] ?? $profile->isCookingPillar(),
             'price_cents' => $data['price_cents'] ?? 0,
             'currency' => $profile->currency ?: config('akilil.currency'),
             'status' => 'active',
@@ -107,9 +110,11 @@ class TherapyGroupController extends Controller
             ->where('user_id', $user->id)
             ->where('status', 'active')
             ->exists();
-        abort_unless($isHost || $isMember || $group->is_open, 403, 'Group is not available.');
+        $isInvited = $group->isInvited($user);
+        abort_unless($isHost || $isMember || $isInvited || $group->is_open, 403, 'Group is not available.');
 
         $group->is_member = $isMember;
+        $group->is_invited = $isInvited;
 
         return response()->json([
             'group' => (new TherapyGroupResource($group))->toArray($request),

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 final _clientGroupsProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   final res = await dio.get<Map<String, dynamic>>(
     '/therapy-groups',
@@ -15,6 +16,30 @@ final _clientGroupsProvider =
   return ((res.data?['data'] as List?) ?? const [])
       .cast<Map<String, dynamic>>();
 });
+
+/// Joins a group (open, or one they were invited to). Someone whose age we do
+/// not know yet is taken to where they can add it. True once they are in.
+Future<bool> _joinGroup(BuildContext context, WidgetRef ref, Object? id) async {
+  final fallback = trx("Couldn't join. Check your connection and try again.", 'መቀላቀል አልተቻለም። ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።');
+  try {
+    await ref.read(dioProvider).post('/therapy-groups/$id/join');
+    ref.invalidate(_clientGroupsProvider);
+    return true;
+  } catch (e) {
+    if (!context.mounted) return false;
+    final data = e is DioException ? e.response?.data : null;
+    final needsAge = data is Map && data['code'] == 'date_of_birth_required';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(needsAge
+          ? trx('Add your date of birth, then tap Join again.', 'የትውልድ ቀንዎን ያስገቡ፣ ከዚያ እንደገና ተቀላቀል የሚለውን ይንኩ።')
+          : data == null
+              ? fallback
+              : apiErrorMessage(data, fallback)),
+    ));
+    if (needsAge) context.push('/family');
+    return false;
+  }
+}
 
 class ClientGroupsScreen extends ConsumerWidget {
   const ClientGroupsScreen({super.key});
@@ -33,12 +58,12 @@ class ClientGroupsScreen extends ConsumerWidget {
           FriendPageHeader(
             eyebrow: tr('Together'),
             title: tr('Group therapy'),
-            subtitle: tr('Join open groups and meet when the host goes live.'),
+            subtitle: trx('Groups you are invited to, and ones open to everyone.', 'የተጋበዙባቸው እና ለሁሉም ክፍት የሆኑ ቡድኖች።'),
           ),
           Expanded(
             child: async.when(
               loading: () =>
-                  const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  const FriendLoader(),
               error: (_, __) => FriendEmptyState(
                 icon: Icons.cloud_off_outlined,
                 title: tr("Couldn't load groups"),
@@ -49,8 +74,8 @@ class ClientGroupsScreen extends ConsumerWidget {
                 if (list.isEmpty) {
                   return FriendEmptyState(
                     icon: Icons.groups_outlined,
-                    title: tr('No open groups yet'),
-                    message: tr('Listeners can create open groups for you to join.'),
+                    title: trx('No groups yet', 'እስካሁን ቡድን የለም'),
+                    message: trx('When your professional invites you to a group, it shows here.', 'ባለሙያዎ ወደ ቡድን ሲጋብዙዎት እዚህ ይታያል።'),
                   );
                 }
                 return RefreshIndicator(
@@ -62,10 +87,15 @@ class ClientGroupsScreen extends ConsumerWidget {
                     itemBuilder: (context, i) {
                       final g = list[i];
                       final isMember = g['is_member'] == true;
+                      final invited = !isMember && g['is_invited'] == true;
                       return CandyCard(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            if (invited) ...[
+                              FriendStatusChip(label: trx('You are invited', 'ተጋብዘዋል'), color: FriendColors.success),
+                              const SizedBox(height: 6),
+                            ],
                             Text(
                               g['title'] as String? ?? tr('Group'),
                               style: Theme.of(context).textTheme.titleMedium,
@@ -96,33 +126,30 @@ class ClientGroupsScreen extends ConsumerWidget {
                                     onPressed: () =>
                                         context.push('/groups/${g['id']}'),
                                   )
-                                else
+                                else ...[
+                                  if (invited)
+                                    TextButton(
+                                      onPressed: () async {
+                                        try {
+                                          await ref.read(dioProvider).post('/therapy-groups/${g['id']}/leave');
+                                        } on DioException catch (e) {
+                                          if (!context.mounted) return;
+                                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiErrorMessage(e.response?.data))));
+                                        }
+                                        ref.invalidate(_clientGroupsProvider);
+                                      },
+                                      child: Text(trx('Decline', 'አልቀበልም')),
+                                    ),
                                   FilledButton(
                                     style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-                                    child: Text(tr('Join group')),
+                                    child: Text(invited ? tr('Join') : tr('Join group')),
                                     onPressed: () async {
-                                      try {
-                                        final dio = ref.read(dioProvider);
-                                        await dio.post(
-                                          '/therapy-groups/${g['id']}/join',
-                                        );
-                                        ref.invalidate(_clientGroupsProvider);
-                                        if (!context.mounted) return;
+                                      if (await _joinGroup(context, ref, g['id']) && context.mounted) {
                                         context.push('/groups/${g['id']}');
-                                      } on DioException catch (e) {
-                                        if (!context.mounted) return;
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              e.response?.data?['message'] ??
-                                                  tr('Join failed'),
-                                            ),
-                                          ),
-                                        );
                                       }
                                     },
                                   ),
+                                ],
                               ],
                             ),
                           ],
@@ -162,7 +189,7 @@ class _ClientGroupDetailScreenState
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() => _loading = _group == null);
     try {
       final dio = ref.read(dioProvider);
       final g =
@@ -192,7 +219,13 @@ class _ClientGroupDetailScreenState
     } on DioException catch (e) {
       if (!mounted) return;
       if (e.response?.statusCode == 402) {
-        context.push('/wallet');
+        final info = e.response?.data;
+        final required = info is Map ? info['required_cents'] as num? : null;
+        final balance = info is Map ? info['balance_cents'] as num? : null;
+        final paid = await context.push<bool>(
+            required == null ? '/wallet' : '/wallet?need=${(required - (balance ?? 0)).toInt()}');
+        // They already asked for the seat: once paid, finish it for them.
+        if (paid == true && mounted) await _post(path, ok);
         return;
       }
       ScaffoldMessenger.of(context)
@@ -208,18 +241,18 @@ class _ClientGroupDetailScreenState
     final recipe = m['recipe'] as Map?;
     final status = m['status'] as String? ?? '';
     if (status != 'scheduled' && status != 'live') {
-      return Text(status, style: Theme.of(context).textTheme.bodySmall);
+      return Text(status == 'cancelled' ? tr('Cancelled') : trx('Ended', 'አብቅቷል'), style: Theme.of(context).textTheme.bodySmall);
     }
     if (!hasSeat && price > 0) {
       return FilledButton(
-        onPressed: () => _post('/therapy-group-meetings/${m['id']}/reserve', 'Seat reserved'),
+        onPressed: () => _post('/therapy-group-meetings/${m['id']}/reserve', trx('Seat reserved', 'ቦታ ተይዟል')),
         child: Text(trx('Reserve · ${formatMoney(price, m['currency'] as String?)}', 'ቦታ ይያዙ · ${formatMoney(price, m['currency'] as String?)}')),
       );
     }
     if (recipe != null && seat?['ingredients_confirmed'] != true) {
       return FilledButton.tonal(
         onPressed: () async {
-          if (!hasSeat) await _post('/therapy-group-meetings/${m['id']}/reserve', 'Seat reserved');
+          if (!hasSeat) await _post('/therapy-group-meetings/${m['id']}/reserve', trx('Seat reserved', 'ቦታ ተይዟል'));
           if (!mounted) return;
           await context.push('/recipes/${recipe['id']}?meeting=${m['id']}');
           _load();
@@ -229,21 +262,36 @@ class _ClientGroupDetailScreenState
     }
     if (status == 'live') {
       return FilledButton(
-        onPressed: () => context.push('/groups/meetings/${m['id']}/join'),
+        onPressed: () async {
+          await context.push('/groups/meetings/${m['id']}/join');
+          if (mounted) _load();
+        },
         child: Text(tr('Join')),
       );
     }
-    return Text(hasSeat ? 'Seat reserved' : tr('Scheduled'), style: Theme.of(context).textTheme.bodySmall);
+    return Text(hasSeat ? trx('Seat reserved', 'ቦታ ተይዟል') : tr('Scheduled'), style: Theme.of(context).textTheme.bodySmall);
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+        body: FriendLoader(),
       );
     }
-    final title = _group?['title'] as String? ?? 'Group';
+    if (_group == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: FriendEmptyState(
+          icon: Icons.cloud_off_outlined,
+          title: trx("Couldn't open this group", 'ይህን ቡድን መክፈት አልተቻለም'),
+          ctaLabel: tr('Try again'),
+          onCta: _load,
+        ),
+      );
+    }
+    final title = _group?['title'] as String? ?? tr('Group');
+    final outside = _group?['is_member'] != true;
     return Scaffold(
       backgroundColor: FriendColors.background,
       appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -257,6 +305,17 @@ class _ClientGroupDetailScreenState
                 ),
           ),
           const SizedBox(height: 16),
+          if (outside) ...[
+            FriendGlowButton(
+              label: tr('Join group'),
+              icon: Icons.groups_rounded,
+              expanded: true,
+              onPressed: () async {
+                if (await _joinGroup(context, ref, widget.groupId) && mounted) _load();
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
           for (final m in _meetings)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -280,7 +339,7 @@ class _ClientGroupDetailScreenState
                       ),
                     ],
                     const SizedBox(height: 12),
-                    Align(alignment: Alignment.centerRight, child: _meetingAction(m)),
+                    if (!outside) Align(alignment: Alignment.centerRight, child: _meetingAction(m)),
                   ],
                 ),
               ),
@@ -336,15 +395,25 @@ class _ClientGroupMeetingScreenState
       setState(() {
         _starting = false;
         _error = e.response?.data is Map
-            ? (e.response!.data['message'] ?? "Couldn't join").toString()
-            : "Couldn't join";
+            ? (e.response!.data['message'] ?? trx("Couldn't join", 'መቀላቀል አልተቻለም')).toString()
+            : trx("Couldn't join", 'መቀላቀል አልተቻለም');
       });
     } catch (_) {
       setState(() {
         _starting = false;
-        _error = "Couldn't join";
+        _error = trx("Couldn't join", 'መቀላቀል አልተቻለም');
       });
     }
+  }
+
+  Future<bool> _isOver() async {
+    final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/therapy-group-meetings/${widget.meetingId}');
+    return const {'ended', 'cancelled'}.contains((res.data?['meeting'] as Map?)?['status']);
+  }
+
+  void _close() {
+    if (!mounted) return;
+    context.canPop() ? context.pop() : context.go('/groups');
   }
 
   @override
@@ -354,7 +423,7 @@ class _ClientGroupMeetingScreenState
         appBar: AppBar(),
         body: FriendEmptyState(
           icon: Icons.videocam_off_outlined,
-          title: "Couldn't join",
+          title: trx("Couldn't join", 'መቀላቀል አልተቻለም'),
           message: _error,
           ctaLabel: tr('Retry'),
           onCta: _join,
@@ -363,19 +432,26 @@ class _ClientGroupMeetingScreenState
     }
     if (_starting || _roomUrl == null) {
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+        body: FriendLoader(),
       );
     }
     return Scaffold(
       backgroundColor: Colors.black,
+      resizeToAvoidBottomInset: false,
       body: JitsiSessionView(
         roomUrl: _roomUrl!,
         jwt: _jwt,
         displayName: _displayName,
         mode: JitsiRoomMode.group,
         title: tr('Group session'),
-        onLeave: () {
-          if (mounted) Navigator.of(context).maybePop();
+        onLeave: _close,
+        isOver: _isOver,
+        onEnded: () {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(trx('The host ended this call. Thank you for coming.', 'አስተናጋጁ ጥሪውን ጨርሰዋል። ስለመጡ እናመሰግናለን።'))),
+          );
+          _close();
         },
       ),
     );

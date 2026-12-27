@@ -13,10 +13,13 @@ use App\Models\AvailabilityBlock;
 use App\Models\AvailabilitySlotRule;
 use App\Models\ProfessionalProfile;
 use App\Models\User;
+use App\Rules\TimezoneOrOffset;
 use App\Services\SlotService;
+use App\Services\WeeklySchedule;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AvailabilityController extends Controller
 {
@@ -38,6 +41,58 @@ class AvailabilityController extends Controller
             'rules'  => AvailabilityRuleResource::collection($rules)->resolve($request),
             'blocks' => AvailabilityBlockResource::collection($blocks)->resolve($request),
         ]);
+    }
+
+    /**
+     * GET /api/professional/availability/schedule
+     * The weekly rules as people think of them: hours per day, and breaks.
+     */
+    public function schedule(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user->role === 'professional', 403, 'Only professionals can manage availability.');
+
+        return response()->json(WeeklySchedule::fromRules($user->availabilitySlotRules()->where('is_active', true)->get()));
+    }
+
+    /**
+     * PUT /api/professional/availability/schedule
+     * Replaces the whole week. Days left out are days off. Breaks apply to
+     * every working day.
+     */
+    public function saveSchedule(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user->role === 'professional', 403, 'Only professionals can manage availability.');
+
+        $data = $request->validate([
+            'hours'          => ['present', 'array', 'max:7'],
+            'hours.*.day'    => ['required', 'integer', 'between:1,7', 'distinct'],
+            'hours.*.start'  => ['required', 'date_format:H:i'],
+            'hours.*.end'    => ['required', 'date_format:H:i', 'after:hours.*.start'],
+            'breaks'         => ['present', 'array', 'max:10'],
+            'breaks.*.start' => ['required', 'date_format:H:i'],
+            'breaks.*.end'   => ['required', 'date_format:H:i', 'after:breaks.*.start'],
+            'timezone'       => ['required', 'string', 'max:64', new TimezoneOrOffset()],
+        ]);
+        $minutes = (int) ($user->professionalProfile?->session_duration_minutes ?: 45);
+
+        DB::transaction(function () use ($user, $data, $minutes) {
+            // Two quick taps must not leave two weeks behind.
+            User::whereKey($user->id)->lockForUpdate()->first();
+            $user->availabilitySlotRules()->delete();
+            foreach (WeeklySchedule::toWindows($data['hours'], $data['breaks']) as $window) {
+                $user->availabilitySlotRules()->create([
+                    ...$window,
+                    'slot_duration_minutes' => $minutes,
+                    'buffer_minutes'        => 10,
+                    'timezone'              => $data['timezone'],
+                    'is_active'             => true,
+                ]);
+            }
+        });
+
+        return $this->schedule($request);
     }
 
     public function storeRule(StoreAvailabilityRuleRequest $request): JsonResponse

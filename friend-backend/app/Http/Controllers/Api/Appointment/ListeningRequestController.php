@@ -7,15 +7,15 @@ use App\Http\Resources\AppointmentResource;
 use App\Models\Appointment;
 use App\Models\ProfessionalProfile;
 use App\Models\User;
+use App\Notifications\BookingRequestedNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Client asks a professional for an on-demand listening session.
  * Allowed when the pro offers free listening (or rate is $0).
- * Stays pending until the pro accepts or declines.
+ * Stays pending until the pro accepts or declines (AppointmentController).
  */
 class ListeningRequestController extends Controller
 {
@@ -77,59 +77,11 @@ class ListeningRequestController extends Controller
         ]);
 
         $appt->load(['client', 'professional']);
+        $pro->notify(new BookingRequestedNotification($appt));
 
         return response()->json([
             'message' => 'Listening request sent. Waiting for the listener to accept.',
             'appointment' => (new AppointmentResource($appt))->toArray($request),
         ], 201);
-    }
-
-    /**
-     * POST /api/appointments/{id}/accept
-     */
-    public function accept(Request $request, int $id): JsonResponse
-    {
-        $user = $request->user();
-        $appt = Appointment::with(['client', 'professional'])->findOrFail($id);
-        abort_unless((int) $user->id === (int) $appt->professional_user_id, 403, 'Only the listener can accept.');
-        abort_unless($appt->status === 'pending', 422, 'Request is not pending.');
-
-        $appt->update([
-            'status' => 'confirmed',
-            'confirmed_at' => now(),
-            'scheduled_at' => now()->subMinute(),
-        ]);
-
-        return response()->json([
-            'message' => 'Listening request accepted. You can start the session now.',
-            'appointment' => (new AppointmentResource($appt->fresh()->load(['client', 'professional'])))->toArray($request),
-        ]);
-    }
-
-    /**
-     * POST /api/appointments/{id}/decline
-     */
-    public function decline(Request $request, int $id): JsonResponse
-    {
-        $user = $request->user();
-        $appt = Appointment::with(['client', 'professional'])->findOrFail($id);
-        abort_unless((int) $user->id === (int) $appt->professional_user_id, 403, 'Only the listener can decline.');
-        abort_unless($appt->status === 'pending', 422, 'Request is not pending.');
-
-        $reason = $request->input('reason', 'declined_by_professional');
-
-        DB::transaction(function () use ($appt, $user, $reason) {
-            $appt->update([
-                'status' => 'cancelled',
-                'cancelled_at' => now(),
-                'cancelled_by' => $user->id,
-                'cancellation_reason' => $reason,
-            ]);
-        });
-
-        return response()->json([
-            'message' => 'Listening request declined.',
-            'appointment' => (new AppointmentResource($appt->fresh()->load(['client', 'professional'])))->toArray($request),
-        ]);
     }
 }

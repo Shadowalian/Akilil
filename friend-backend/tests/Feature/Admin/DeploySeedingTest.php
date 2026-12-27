@@ -21,8 +21,10 @@ class DeploySeedingTest extends TestCase
     public function test_production_seeding_is_safe_to_repeat(): void
     {
         $this->app['env'] = 'production';
-        putenv('BOOTSTRAP_ADMIN_EMAIL=founder@akilil.app');
-        putenv('BOOTSTRAP_ADMIN_PASSWORD=a-long-real-password');
+        config([
+            'akilil.admin.bootstrap_email' => 'founder@akilil.app',
+            'akilil.admin.bootstrap_password' => 'a-long-real-password',
+        ]);
 
         $this->runSeeder();
 
@@ -38,8 +40,19 @@ class DeploySeedingTest extends TestCase
 
         $this->assertTrue($support->fresh()->hasRole('support'), 'Staff roles survive a redeploy');
         $this->assertSame(2, User::count());
+    }
 
-        putenv('BOOTSTRAP_ADMIN_EMAIL');
-        putenv('BOOTSTRAP_ADMIN_PASSWORD');
+    public function test_an_invited_staff_member_gets_a_link_that_opens(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $user = User::factory()->create();
+
+        \Illuminate\Support\Facades\Password::sendResetLink(['email' => $user->email]);
+
+        \Illuminate\Support\Facades\Notification::assertSentTo($user, \Illuminate\Auth\Notifications\ResetPassword::class, function ($n) use ($user) {
+            $this->get($n->toMail($user)->actionUrl)->assertOk();
+
+            return true;
+        });
     }
 }

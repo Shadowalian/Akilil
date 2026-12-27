@@ -13,15 +13,15 @@ import 'package:flutter/material.dart';
 class FreudArt {
   FreudArt._();
 
-  /// Five-step mood ramp, chosen for how each feeling reads: a soft
-  /// lavender for awful, slate for low, sunny yellow for okay, fresh green
-  /// for good and bright orange for great.
+  /// Five-step mood ramp, chosen for how each feeling reads: jacaranda for
+  /// awful, slate for low, still water for okay, garden green for good and
+  /// sun yellow for great.
   static const moodColors = <Color>[
     FriendColors.lavender,
-    Color(0xFF94A3B8),
-    FriendColors.accent,
+    Color(0xFF8EA0B8),
+    FriendColors.aqua,
     FriendColors.green,
-    FriendColors.orange,
+    FriendColors.accent,
   ];
 
   /// Light-on-deep-blue mark for the splash screen.

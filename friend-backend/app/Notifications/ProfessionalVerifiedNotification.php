@@ -3,19 +3,17 @@
 namespace App\Notifications;
 
 use App\Models\ProfessionalProfile;
-use Illuminate\Bus\Queueable;
+use App\Notifications\Channels\PushChannel;
+use App\Notifications\Messages\AkililMail;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
-class ProfessionalVerifiedNotification extends Notification
+class ProfessionalVerifiedNotification extends AkililNotification
 {
-    use Queueable;
-
     public function __construct(public ProfessionalProfile $profile) {}
 
     public function via($notifiable): array
     {
-        return ['database', 'mail'];
+        return ['database', 'mail', PushChannel::class];
     }
 
     public function toArray($notifiable): array
@@ -27,10 +25,23 @@ class ProfessionalVerifiedNotification extends Notification
         ];
     }
 
+    public function toPush($notifiable): array
+    {
+        return [
+            'title' => __('Your account is approved'),
+            'body'  => __('Open Akilil for the details.'),
+            'data'  => ['type' => 'professional_verified'],
+        ];
+    }
+
     public function toMail($notifiable): MailMessage
     {
-        return (new MailMessage)
+        return (new AkililMail($notifiable))
             ->subject("You're verified on Akilil!")
-            ->line('Your account has been approved and your verified badge is now active.');
+            ->title("You're verified")
+            ->scene('dawn')
+            ->line('Your account has been approved and your verified badge is now active.')
+            ->line('Next, set your price and the hours you take sessions, so people can book you.')
+            ->action('Set my hours', AkililMail::site('/pro/#/availability'));
     }
 }

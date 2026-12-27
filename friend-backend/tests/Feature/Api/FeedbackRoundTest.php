@@ -60,7 +60,7 @@ class FeedbackRoundTest extends TestCase
     {
         $pro = $this->pro('psychiatry');
         \App\Models\AvailabilitySlotRule::where('user_id', $pro->id)->delete();
-        foreach (range(0, 6) as $wd) {
+        foreach (range(1, 7) as $wd) {
             \App\Models\AvailabilitySlotRule::create([
                 'user_id' => $pro->id, 'weekday' => $wd, 'start_time' => '08:00', 'end_time' => '12:00',
                 'slot_duration_minutes' => 50, 'buffer_minutes' => 10, 'timezone' => 'Africa/Addis_Ababa',

@@ -10,7 +10,6 @@ use App\Models\TherapyGroupMeetingSeat;
 use App\Models\TherapyGroupMember;
 use App\Models\User;
 use App\Services\CookingRules;
-use App\Services\EarningsService;
 use App\Services\JitsiService;
 use App\Services\WalletService;
 use App\Support\AgeGate;
@@ -30,9 +29,17 @@ class TherapyGroupMeetingController extends Controller
     public function __construct(
         private JitsiService $jitsi,
         private WalletService $wallet,
-        private EarningsService $earnings,
         private CookingRules $cooking,
     ) {}
+
+    /** GET /api/therapy-group-meetings/{id} — people in the room ask whether it is still open. */
+    public function show(Request $request, int $id): JsonResponse
+    {
+        $meeting = TherapyGroupMeeting::with('group')->findOrFail($id);
+        $this->authorizeGroupAccess($request->user(), $meeting->group);
+
+        return response()->json(['meeting' => $this->present($meeting, $request)]);
+    }
 
     /** GET /api/therapy-groups/{id}/meetings */
     public function index(Request $request, int $id): JsonResponse
@@ -297,13 +304,9 @@ class TherapyGroupMeetingController extends Controller
         abort_unless((int) $user->id === (int) $meeting->group->professional_user_id, 403, 'Only the host can end.');
         abort_unless(in_array($meeting->status, ['live', 'ended'], true), 422, 'Meeting is not live.');
 
-        DB::transaction(function () use ($meeting) {
-            $meeting->update(['status' => 'ended', 'ended_at' => $meeting->ended_at ?? now()]);
-            // Every paid, reserved seat becomes income for the host.
-            foreach ($meeting->reservedSeats()->where('price_cents', '>', 0)->get() as $seat) {
-                $this->earnings->record($meeting->group->professional, 'group_seat', $seat->price_cents, $seat, $seat->currency);
-            }
-        });
+        if ($meeting->status === 'live') {
+            $meeting->close();
+        }
 
         return response()->json(['message' => 'Meeting ended.', 'meeting' => $this->present($meeting, $request)]);
     }
@@ -352,7 +355,7 @@ class TherapyGroupMeetingController extends Controller
     {
         $isHost = (int) $user->id === (int) $group->professional_user_id;
         abort_unless(
-            $isHost || $this->isMember($user, $group) || ($group->is_open && $group->status === 'active'),
+            $isHost || $this->isMember($user, $group) || $group->isInvited($user) || ($group->is_open && $group->status === 'active'),
             403,
             'Group is not available.'
         );

@@ -298,6 +298,7 @@ const Map<String, String> _am = {
   '{n} likes': '{n} ወደውታል',
   '{n} min': '{n} ደቂቃ',
   // ── Getting in ──────────────────────────────────────────────────────
+  "Can't reach Akilil right now. We keep trying and connect by ourselves.": "አሁን አክሊልን ማግኘት አልተቻለም። መሞከራችንን እንቀጥላለን፤ ሲመለስ በራሱ ይገናኛል።",
   "Sign In": "ይግቡ",
   "Email": "ኢሜይል",
   "Email Address": "የኢሜይል አድራሻ",
@@ -865,6 +866,29 @@ const Map<String, String> _am = {
   'Free': 'ነፃ',
   'Delete this?': 'ይህን ይሰርዙ?',
   'It is gone for good, for you too.': 'ለእርስዎም ጭምር እስከመጨረሻው ይጠፋል።',
+  'Payment': 'ክፍያ',
+  'Test mode: no real money moves.': 'የሙከራ ሁነታ፦ እውነተኛ ገንዘብ አይንቀሳቀስም።',
+  'The payment page opens in a new tab. Come back here when you are done.': 'የክፍያ ገጹ በአዲስ ትር ይከፈታል። ሲጨርሱ ወደዚህ ይመለሱ።',
+  'Open payment page': 'የክፍያ ገጹን ክፈት',
+  'I\'ve finished paying': 'ክፍያውን ጨርሻለሁ',
+  'The payment page could not be loaded. Check your connection.': 'የክፍያ ገጹን መጫን አልተቻለም። ግንኙነትዎን ይፈትሹ።',
+  'Payment received. Your wallet is topped up.': 'ክፍያው ደርሷል። ቦርሳዎ ተሞልቷል።',
+  'The payment did not go through. Your wallet was not changed.': 'ክፍያው አልተሳካም። ቦርሳዎ አልተቀየረም።',
+  'Your payment is still being checked. Your wallet updates as soon as it is confirmed.': 'ክፍያዎ ገና እየተረጋገጠ ነው። እንደተረጋገጠ ቦርሳዎ ይዘምናል።',
+  'Payment not finished. Your wallet was not changed.': 'ክፍያው አልተጠናቀቀም። ቦርሳዎ አልተቀየረም።',
+  'Network error — check connection and try again.': 'የኔትወርክ ችግር — ግንኙነትዎን ፈትሸው እንደገና ይሞክሩ።',
+  'Not finished': 'አልተጠናቀቀም',
+  'Failed': 'አልተሳካም',
+  'Refunded': 'ተመላሽ ተደርጓል',
+  'Top-up': 'ገንዘብ መሙላት',
+  'Refund': 'ተመላሽ',
+  'Gift': 'ስጦታ',
+  'Press back again to exit': 'ለመውጣት ተመለስን እንደገና ይጫኑ',
+  'Leave this session?': 'ከዚህ ክፍለ ጊዜ ይውጡ?',
+  'You may not be able to join your session again if you leave now.':
+      'አሁን ከወጡ ወደ ክፍለ ጊዜዎ እንደገና መግባት ላይችሉ ይችላሉ።',
+  'Leave session': 'ክፍለ ጊዜውን ለቀው ይውጡ',
+  'Stay in call': 'በጥሪው ይቆዩ',
 };
 
 /// For copy with values inside: `trx('$n sessions', '$n ቀጠሮዎች')`.

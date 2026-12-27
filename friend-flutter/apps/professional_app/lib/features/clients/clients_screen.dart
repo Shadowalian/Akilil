@@ -10,6 +10,7 @@ import 'client_detail_screen.dart';
 /// from /me/professional-profile's sessions and groups by guest user.
 /// v1: flat list with last-session date and total session count.
 final _clientsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   final res = await dio.get<Map<String, dynamic>>('/professional/clients');
   return ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
@@ -24,52 +25,67 @@ class ClientsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Clients'))),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text("Couldn't load clients.")),
+        loading: () => const FriendLoader(),
+        error: (e, _) => FriendEmptyState(
+          icon: Icons.cloud_off_outlined,
+          title: tr("Couldn't load clients."),
+          ctaLabel: tr('Try again'),
+          onCta: () => ref.invalidate(_clientsProvider),
+        ),
         data: (list) {
           if (list.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.people_outline, size: 64, color: FriendColors.textMuted),
-                    SizedBox(height: 8),
-                    Text(tr('No clients yet. Complete a session to start your list.')),
-                  ],
-                ),
-              ),
+            return FriendEmptyState(
+              icon: Icons.people_outline_rounded,
+              title: trx('Your people will be here', 'ደንበኞችዎ እዚህ ይታያሉ'),
+              message: tr('No clients yet. Complete a session to start your list.'),
             );
           }
-          return ListView.separated(
-            itemCount: list.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (_, i) {
-              final c = list[i];
-              final user = c['user'] as Map<String, dynamic>? ?? const {};
-              final last = DateTime.tryParse(c['last_session_at'] as String? ?? '');
-              return ListTile(
-                leading: CircleAvatar(
-                  child: Text(personInitial(user['name'] as String?)),
-                ),
-                title: Text(user['name'] as String? ?? tr('Anonymous')),
-                subtitle: Text(
-                  '${c['session_count'] ?? 0} sessions'
-                  '${last != null ? " • last ${trDate('MMM d', last)}" : ""}',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ClientDetailScreen(
-                      user: user,
-                      sessionCount: (c['session_count'] as num?)?.toInt() ?? 0,
-                      lastSessionAt: last,
+          return FriendContentWidth(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 8, FriendLayout.horizontal, 32),
+              itemCount: list.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, i) {
+                final theme = Theme.of(context).textTheme;
+                final c = list[i];
+                final user = c['user'] as Map<String, dynamic>? ?? const {};
+                final last = DateTime.tryParse(c['last_session_at'] as String? ?? '');
+                final count = (c['session_count'] as num?)?.toInt() ?? 0;
+                return FriendPopIn(
+                  index: i,
+                  child: FriendChunky(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ClientDetailScreen(user: user, sessionCount: count, lastSessionAt: last),
+                      ),
+                    ),
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        FriendAvatar(initials: personInitial(user['name'] as String?), size: 52),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(user['name'] as String? ?? tr('Anonymous'), style: theme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(
+                                [
+                                  count == 1 ? trx('1 session', '1 ቆይታ') : trx('$count sessions', '$count ቆይታዎች'),
+                                  if (last != null) trx('last ${trDate('d MMM', last)}', 'መጨረሻ ${trDate('d MMM', last)}'),
+                                ].join(' · '),
+                                style: theme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right_rounded, size: 28, color: FriendColors.borderStrong),
+                      ],
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           );
         },
       ),

@@ -1,15 +1,12 @@
-/// Akilil design tokens — v4 "Warm & bright": cream canvas, orange for
-/// energy, aqua for calm, yellow for optimism, lavender for reflection,
-/// green for growth.
+/// Akilil design tokens — v5 "The quiet side of the city".
 ///
 /// Principles
-/// - Paper, ink and one brand colour. Warm off-white canvas, white surfaces
-///   separated by hairlines rather than shadows, near-black ink.
-/// - Deep teal is the only action colour. Clay is reserved for "live" and
-///   urgent moments so it keeps its meaning. Each pillar has a muted hue
-///   used for identification, never for buttons.
-/// - No gradients and no glows. Legacy gradient tokens resolve to flat fills
-///   so older call sites inherit the new look without edits.
+/// - The palette is Addis Ababa's, shared with the Service apps: taxi blue,
+///   sun yellow, church-roof green, jacaranda violet, brick.
+/// - Blue means "tap this" or "you are here". Yellow marks the one thing to
+///   notice and always carries dark text. Red is only for live and urgent.
+/// - Page grounds are cool and quiet; the colour comes from the scene
+///   (see ui/quiet_city.dart), which follows the light of the hour.
 /// - 4-point spacing grid, a short type scale, and few radii.
 ///
 /// Token names from v1 are kept as aliases so every screen keeps compiling.
@@ -22,73 +19,73 @@ import '../util/i18n.dart';
 class FriendColors {
   FriendColors._();
 
-  // ── Canvas: warm cream ───────────────────────────────────────────────────
-  static const background = Color(0xFFFFF8EE);
+  // ── Canvas: cool and quiet ───────────────────────────────────────────────
+  static const background = Color(0xFFF2F5F8);
   static const surface = Color(0xFFFFFFFF);
   static const surfaceLowest = Color(0xFFFFFFFF);
-  static const recessed = Color(0xFFFFF0DC);
-  static const surfaceContainer = Color(0xFFFFF3E3);
-  static const surfaceContainerHigh = Color(0xFFFDEAD2);
-  static const surfaceVariant = Color(0xFFF7DFC2);
+  static const recessed = Color(0xFFEBEFF4);
+  static const surfaceContainer = Color(0xFFEEF2F6);
+  static const surfaceContainerHigh = Color(0xFFE5EBF2);
+  static const surfaceVariant = Color(0xFFC3CEDB);
 
   // ── Ink ──────────────────────────────────────────────────────────────────
-  static const ink = Color(0xFF1F2A37);
-  static const textPrimary = Color(0xFF1F2A37);
-  static const textSecondary = Color(0xFF4B5563);
-  static const textMuted = Color(0xFF6B7280);
+  static const ink = Color(0xFF0E1B2E);
+  static const textPrimary = Color(0xFF0E1B2E);
+  static const textSecondary = Color(0xFF46566B);
+  static const textMuted = Color(0xFF5C6B80);
 
   // ── Lines ────────────────────────────────────────────────────────────────
-  static const border = Color(0xFFF3E3CC);
-  static const borderStrong = Color(0xFFE8D2B4);
-  static const divider = Color(0xFFF7EBDA);
+  static const border = Color(0xFFDFE5EC);
+  static const borderStrong = Color(0xFFCBD5E1);
+  static const divider = Color(0xFFE6EBF1);
 
-  // ── Orange: energy and encouragement, the action colour ──────────────────
-  /// Deep enough for white text (4.6:1).
-  static const primary = Color(0xFFCC4A0A);
-  static const primaryDeep = Color(0xFFA83C08);
-  /// Vivid orange for icons, highlights and the top of button gradients.
-  static const orange = Color(0xFFF97316);
-  static const primaryLight = Color(0xFFFFEDD5);
-  static const primaryContainer = orange;
+  // ── Blue: the action colour ─────────────────────────────────────────────
+  /// Carries white text at 6:1.
+  static const primary = Color(0xFF1259C9);
+  static const primaryDeep = Color(0xFF0B3C8C);
+  /// Brick, from the city's walls: warm highlights, never buttons.
+  static const orange = Color(0xFFD9603B);
+  static const primaryLight = Color(0xFFE5EEFC);
+  static const primaryContainer = primaryLight;
   static const onPrimary = Color(0xFFFFFFFF);
-  static const onPrimaryContainer = Color(0xFF6B2304);
+  static const onPrimaryContainer = Color(0xFF0B3C8C);
 
   /// Fill for selected chips, days, times and segments.
   static const selected = primary;
 
-  // ── Aqua: calm and trust ─────────────────────────────────────────────────
-  static const aqua = Color(0xFF0EA5B7);
-  static const aquaDeep = Color(0xFF0E7C8C);
-  static const aquaLight = Color(0xFFD9F6F9);
+  // ── Lake: calm and trust ─────────────────────────────────────────────────
+  static const aqua = Color(0xFF1786B4);
+  static const aquaDeep = Color(0xFF0F6388);
+  static const aquaLight = Color(0xFFDCF0F8);
 
-  // ── Sunny yellow: optimism ───────────────────────────────────────────────
-  static const accent = Color(0xFFFBBF24);
-  static const accentDeep = Color(0xFF92400E);
-  static const accentLight = Color(0xFFFEF3C7);
-  static const onAccent = Color(0xFF1F2A37);
+  // ── Sun: the one thing to notice ───────────────────────────────────────────────
+  static const accent = Color(0xFFFFC21A);
+  static const accentDeep = Color(0xFF8A5A00);
+  static const accentLight = Color(0xFFFFF3CF);
+  static const onAccent = Color(0xFF0E1B2E);
   static const yellow = accent;
 
-  // ── Lavender: reflection and faith ───────────────────────────────────────
-  static const lavender = Color(0xFF7C5CD6);
-  static const lavenderLight = Color(0xFFEDE7FC);
+  // ── Jacaranda: reflection and faith ───────────────────────────────────────
+  static const lavender = Color(0xFF7A5BD0);
+  static const lavenderLight = Color(0xFFECE7FB);
 
   // ── Green: growth and progress ───────────────────────────────────────────
-  static const green = Color(0xFF16A34A);
-  static const greenDeep = Color(0xFF15803D);
-  static const greenSoft = Color(0xFFDCFCE7);
+  static const green = Color(0xFF2F8F57);
+  static const greenDeep = Color(0xFF14774F);
+  static const greenSoft = Color(0xFFDFF3E9);
 
   // ── Rose: live and urgent ────────────────────────────────────────────────
-  static const live = Color(0xFFE11D48);
-  static const roseLight = Color(0xFFFFE4E6);
+  static const live = Color(0xFFD8392B);
+  static const roseLight = Color(0xFFFCE8E5);
 
   // ── Status ───────────────────────────────────────────────────────────────
   static const success = greenDeep;
   static const successLight = greenSoft;
   static const warning = accentDeep;
   static const warningLight = accentLight;
-  static const error = Color(0xFFDC2626);
-  static const errorContainer = Color(0xFFFEE2E2);
-  static const onErrorContainer = Color(0xFF7F1D1D);
+  static const error = Color(0xFFC2352A);
+  static const errorContainer = Color(0xFFFCE8E5);
+  static const onErrorContainer = Color(0xFF7A1C14);
   static const info = aquaDeep;
 
   // ── Pillars ──────────────────────────────────────────────────────────────
@@ -96,18 +93,18 @@ class FriendColors {
   static const pillarMindLight = aquaLight;
   static const pillarSpiritual = lavender;
   static const pillarSpiritualLight = lavenderLight;
-  static const pillarCooking = Color(0xFFF59E0B);
+  static const pillarCooking = Color(0xFFF0A21C);
   static const pillarCookingLight = accentLight;
 
   /// The cheerful set used to colour tiles, avatars and charts in turn.
-  static const vivid = [orange, aqua, lavender, green, Color(0xFFF59E0B), Color(0xFFEC4899)];
+  static const vivid = [primary, green, lavender, orange, aqua, pillarCooking];
 
   // ── v1/v2 aliases ────────────────────────────────────────────────────────
   static const secondaryFixed = aqua;
   static const secondaryFixedDim = aquaDeep;
   static const wood = lavender;
   static const woodLight = lavenderLight;
-  static const woodDeep = Color(0xFF5B3FB8);
+  static const woodDeep = Color(0xFF5339A8);
   static const aquaSoft = aquaLight;
   static const sky = aqua;
   static const cream = background;
@@ -122,37 +119,37 @@ class FriendColors {
 class FriendDarkColors {
   FriendDarkColors._();
 
-  static const background = Color(0xFF111314);
-  static const surface = Color(0xFF1B1E20);
-  static const recessed = Color(0xFF25292B);
+  static const background = Color(0xFF0C1522);
+  static const surface = Color(0xFF142133);
+  static const recessed = Color(0xFF1D2C42);
 
-  static const primary = Color(0xFF6FB7BC);
-  static const primaryLight = Color(0xFF1E3A3C);
-  static const onPrimary = Color(0xFF062F32);
+  static const primary = Color(0xFF6FA8FF);
+  static const primaryLight = Color(0xFF16336F);
+  static const onPrimary = Color(0xFF0B1A33);
 
-  static const accent = Color(0xFFE08A63);
-  static const accentDeep = Color(0xFFC46F48);
-  static const onAccent = Color(0xFF1A0F0A);
+  static const accent = Color(0xFFFFC21A);
+  static const accentDeep = Color(0xFFD99A00);
+  static const onAccent = Color(0xFF0E1B2E);
 
   static const aqua = primary;
   static const aquaSoft = primaryLight;
 
-  static const textPrimary = Color(0xFFF2F1EE);
-  static const textSecondary = Color(0xFFB3B6BA);
+  static const textPrimary = Color(0xFFF1F5FA);
+  static const textSecondary = Color(0xFFA9B9CD);
 
-  static const border = Color(0xFF2E3336);
-  static const divider = Color(0xFF25292B);
+  static const border = Color(0xFF26374E);
+  static const divider = Color(0xFF1D2C42);
 
   static const error = Color(0xFFF2B8B5);
   static const info = primary;
 }
 
-/// Type sizes. One family (Geist, with Noto Sans Ethiopic for Amharic).
+/// Type sizes. One family (Nunito, with Noto Sans Ethiopic for Amharic).
 class FriendTypeScale {
   FriendTypeScale._();
   static const displayLarge = 34.0;
   static const displayMedium = 30.0;
-  static const displaySmall = 26.0;
+  static const displaySmall = 34.0;
   static const headlineLarge = 28.0; // page titles
   static const headlineMedium = 22.0; // section heroes
   static const headlineSmall = 17.0; // card titles
@@ -181,10 +178,10 @@ class FriendRadii {
   FriendRadii._();
   static const small = 8.0; // badges, small tiles
   static const medium = 12.0; // inputs, buttons, list groups
-  static const large = 16.0; // cards
-  static const xl = 20.0;
-  static const card = 16.0;
-  static const sheet = 24.0;
+  static const large = 16.0; // buttons, inputs
+  static const xl = 24.0;
+  static const card = 20.0;
+  static const sheet = 28.0;
   static const pill = 999.0; // chips only
 }
 
@@ -194,13 +191,13 @@ class FriendElevation {
   /// Surfaces rely on hairlines; this is a barely-there lift for cards that
   /// sit on paper.
   static const List<BoxShadow> card = [
-    BoxShadow(color: Color(0x0A5A4A20), blurRadius: 2, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x0A0E1B2E), blurRadius: 2, offset: Offset(0, 1)),
   ];
 
   /// Floating chrome: the tab bar, sheets, toasts.
   static const List<BoxShadow> raised = [
-    BoxShadow(color: Color(0x0F5A4A20), blurRadius: 3, offset: Offset(0, 1)),
-    BoxShadow(color: Color(0x145A4A20), blurRadius: 24, offset: Offset(0, 10)),
+    BoxShadow(color: Color(0x0F0E1B2E), blurRadius: 3, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x1A0E1B2E), blurRadius: 24, offset: Offset(0, 10)),
   ];
 
   // v1 names. Buttons no longer glow.
@@ -209,7 +206,7 @@ class FriendElevation {
   static const List<BoxShadow> glowPressed = [];
 
   static const List<BoxShadow> focusRing = [
-    BoxShadow(color: Color(0x33F97316), blurRadius: 0, spreadRadius: 3),
+    BoxShadow(color: Color(0x331259C9), blurRadius: 0, spreadRadius: 3),
   ];
 }
 
@@ -227,38 +224,38 @@ class FriendLayout {
 class FriendGradients {
   FriendGradients._();
 
-  /// Primary buttons: vivid orange into deep orange.
+  /// Primary surfaces: day-sky blue.
   static const action = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFF26A1B), Color(0xFFCC4A0A)],
+    colors: [Color(0xFF1F6FE0), Color(0xFF1259C9)],
   );
 
-  /// Calm hero (next session, focus cards): aqua into deep teal.
+  /// Calm hero (focus cards): the sky into the lake.
   static const calm = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF14B8CC), Color(0xFF0E7C8C)],
+    colors: [Color(0xFF1259C9), Color(0xFF0B3C8C)],
   );
 
-  /// Warm hero (welcome, earnings): orange into rose.
+  /// Warm hero (wallet, earnings): dusk over the city.
   static const sunrise = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFF97316), Color(0xFFE5486B)],
+    colors: [Color(0xFF2B2A72), Color(0xFF8E3A7C), Color(0xFFC24B68)],
   );
 
-  /// Reflective hero (faith, journal): lavender into indigo.
+  /// Reflective hero (faith, journal): jacaranda into night.
   static const dusk = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF8B6CE0), Color(0xFF5B3FB8)],
+    colors: [Color(0xFF7A5BD0), Color(0xFF2B2A72)],
   );
 
   // v1 names.
   static const spectrum = action;
   static const spectrumHot = action;
-  static const spectrumHotPressed = LinearGradient(colors: [Color(0xFFCC4A0A), Color(0xFFA83C08)]);
+  static const spectrumHotPressed = LinearGradient(colors: [Color(0xFF1259C9), Color(0xFF0B3C8C)]);
   static const hero = calm;
   static const accentRing = action;
   static const ink = action;
@@ -296,7 +293,7 @@ TextStyle friendFont({
   TextStyle? textStyle,
 }) {
   final base = TextStyle(
-    fontFamily: 'Geist',
+    fontFamily: friendFontFamily,
     fontFamilyFallback: const ['NotoSansEthiopic'],
     fontSize: fontSize,
     fontWeight: fontWeight,
@@ -310,6 +307,9 @@ TextStyle friendFont({
   );
   return textStyle == null ? base : textStyle.merge(base);
 }
+
+/// The rounded family both apps bundle.
+const friendFontFamily = 'Nunito';
 
 /// Tabular figures for prices, times and counts.
 const friendTabular = [FontFeature.tabularFigures()];

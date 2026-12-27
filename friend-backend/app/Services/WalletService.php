@@ -5,7 +5,10 @@ namespace App\Services;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\Payments\GatewayException;
 use App\Services\Payments\PaymentGateway;
+use App\Services\Payments\TestMoney;
+use App\Services\Payments\VerifiedPayment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -54,6 +57,7 @@ class WalletService
      */
     public function beginTopup(User $user, int $amountCents, string $currency = 'USD'): array
     {
+        TestMoney::mustBeGone($this->gateway);
         $wallet = $this->walletFor($user, $currency);
 
         $tx = DB::transaction(function () use ($user, $wallet, $amountCents, $currency) {
@@ -67,20 +71,62 @@ class WalletService
             ]);
         });
 
-        $session = $this->gateway->createCheckoutSession(
-            amountCents: $amountCents,
-            currency: $currency,
-            successUrl: config('app.frontend_url') . '/wallet?status=success',
-            cancelUrl:  config('app.frontend_url') . '/wallet?status=cancel',
-            metadata: ['transaction_id' => $tx->id, 'user_id' => $user->id],
-        );
+        try {
+            $session = $this->gateway->createCheckoutSession(
+                amountCents: $amountCents,
+                currency: $currency,
+                successUrl: route('payments.return'),
+                cancelUrl:  route('payments.return', ['status' => 'cancel']),
+                metadata: ['transaction_id' => $tx->id, 'user_id' => $user->id],
+            );
+        } catch (GatewayException $e) {
+            $tx->update(['status' => 'failed', 'failure_reason' => 'checkout_not_created']);
+            throw $e;
+        }
 
         $tx->update([
-            'gateway'           => 'stripe', // or detect from gateway class
+            'gateway'           => $this->gateway->name(),
             'gateway_reference' => $session->reference,
         ]);
 
         return ['transaction' => $tx, 'session' => $session];
+    }
+
+    /**
+     * Check a top-up with the provider and credit the wallet only if the
+     * provider confirms it, for the full amount and in the right currency.
+     * Safe to call any number of times, from the app, callback or webhook.
+     */
+    public function settleTopup(string $gatewayReference): Transaction
+    {
+        $tx = Transaction::where('gateway_reference', $gatewayReference)->where('type', 'topup')->firstOrFail();
+        // Already settled, or started with another gateway (e.g. a simulated
+        // payment after going live): nothing to ask this one about.
+        if (in_array($tx->status, ['succeeded', 'refunded'], true) || $tx->gateway !== $this->gateway->name()) {
+            return $tx;
+        }
+
+        $payment = $this->gateway->verify($gatewayReference);
+        if ($payment->status === VerifiedPayment::PENDING) {
+            return $tx;
+        }
+
+        $reason = 'payment_failed';
+        if ($payment->status === VerifiedPayment::SUCCEEDED) {
+            if ($payment->amountCents >= $tx->amount_cents && $payment->currency === $tx->currency) {
+                return $this->completeTopup($gatewayReference, $payment->details);
+            }
+            $reason = 'amount_mismatch';
+            Log::critical('Top-up paid with the wrong amount or currency; not credited', [
+                'transaction_id' => $tx->id, 'paid_cents' => $payment->amountCents, 'currency' => $payment->currency,
+            ]);
+        }
+
+        // Only if nothing else completed it in the meantime.
+        Transaction::whereKey($tx->id)->where('status', 'pending')
+            ->update(['status' => 'failed', 'failure_reason' => $reason]);
+
+        return $tx->fresh();
     }
 
     /**
@@ -94,11 +140,12 @@ class WalletService
             $tx = Transaction::where('gateway_reference', $gatewayReference)
                 ->lockForUpdate()
                 ->firstOrFail();
-            if ($tx->status === 'succeeded') {
+            if (in_array($tx->status, ['succeeded', 'refunded'], true)) {
                 return $tx; // idempotent
             }
             $tx->update([
                 'status'        => 'succeeded',
+                'failure_reason' => null,
                 'processed_at'  => now(),
                 'gateway_payload' => $metadata,
             ]);

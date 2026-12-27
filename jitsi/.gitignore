@@ -11,3 +11,5 @@
 .env
 akilil-secrets.env
 .jitsi-meet-cfg/
+
+.env.bak-*

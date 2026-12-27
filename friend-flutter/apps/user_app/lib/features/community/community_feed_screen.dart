@@ -8,6 +8,7 @@ import 'package:core/core.dart';
 
 final _postsProvider = FutureProvider.autoDispose
     .family<List<Map<String, dynamic>>, String>((ref, channelId) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   final res = await dio
       .get<Map<String, dynamic>>('/community/channels/$channelId/posts');
@@ -87,9 +88,7 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
               onRefresh: () async =>
                   ref.invalidate(_postsProvider(widget.channelId)),
               child: async.when(
-                loading: () => const Center(
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                loading: () => const FriendLoader(),
                 error: (_, __) => ListView(
                   children: [
                     FriendEmptyState(

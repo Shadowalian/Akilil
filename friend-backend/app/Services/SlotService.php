@@ -43,11 +43,11 @@ class SlotService
             return [];
         }
 
+        $now = CarbonImmutable::now('UTC');
         $candidates = [];
         foreach ($rules as $rule) {
             $duration = $durationOverride ?: ($rule->slot_duration_minutes ?: 45);
             $buffer   = $rule->buffer_minutes ?: 0;
-            $step     = max(1, $duration + $buffer);
             $ruleTz   = $rule->timezone ?: 'UTC';
 
             $startHm = substr((string) $rule->start_time, 0, 5);
@@ -64,24 +64,25 @@ class SlotService
                 continue;
             }
 
-            // Walk [start, end] generating slots that fully fit.
-            $slotStart = $cursor;
-            while ($slotStart->addMinutes($duration)->lte($end)) {
+            foreach ($this->starts($cursor, $end->subMinutes($duration), $now) as $slotStart) {
                 $slotStartUtc = $slotStart->setTimezone('UTC');
-                $slotEndUtc   = $slotStartUtc->addMinutes($duration);
-
                 $candidates[] = [
                     'utc_start' => $slotStartUtc,
-                    'utc_end'   => $slotEndUtc,
+                    'utc_end'   => $slotStartUtc->addMinutes($duration),
                     'duration'  => $duration,
+                    'buffer'    => $buffer,
                 ];
-                $slotStart = $slotStart->addMinutes($step);
             }
         }
 
-        // Subtract one-off blocks overlapping the selected calendar day (in user TZ).
-        $dayStartUtc = $dayInUserTz->startOfDay()->setTimezone('UTC');
-        $dayEndUtc   = $dayInUserTz->endOfDay()->setTimezone('UTC');
+        if ($candidates === []) {
+            return [];
+        }
+
+        // Subtract one-off blocks and bookings. Look across the slots' own
+        // span: on another clock they can reach past the client's midnight.
+        $dayStartUtc = min(array_column($candidates, 'utc_start'));
+        $dayEndUtc   = max(array_column($candidates, 'utc_end'));
         $blocks = AvailabilityBlock::where('user_id', $professional->id)
             ->where('start_at', '<', $dayEndUtc)
             ->where('end_at',   '>', $dayStartUtc)
@@ -97,22 +98,21 @@ class SlotService
 
         $existing = Appointment::where('professional_user_id', $professional->id)
             ->whereIn('status', ['pending', 'confirmed', 'in_progress'])
-            ->where('scheduled_at', '<', $dayEndUtc)
-            ->whereRaw($this->appointmentEndSql().' > ?', [$dayStartUtc->toDateTimeString()])
+            ->where('scheduled_at', '<', $dayEndUtc->addMinutes($rest = max(array_column($candidates, 'buffer') ?: [0])))
+            ->whereRaw($this->appointmentEndSql().' > ?', [$dayStartUtc->subMinutes($rest)->toDateTimeString()])
             ->get(['scheduled_at', 'duration_minutes']);
         $candidates = array_values(array_filter($candidates, function ($c) use ($existing) {
             foreach ($existing as $a) {
                 $aStart = CarbonImmutable::parse($a->scheduled_at)->utc();
                 $aEnd   = $aStart->addMinutes((int) $a->duration_minutes);
-                if ($c['utc_start']->lt($aEnd) && $c['utc_end']->gt($aStart)) {
+                if ($c['utc_start']->lt($aEnd->addMinutes($c['buffer'])) && $c['utc_end']->gt($aStart->subMinutes($c['buffer']))) {
                     return false;
                 }
             }
             return true;
         }));
 
-        $now = CarbonImmutable::now('UTC');
-        $candidates = array_values(array_filter($candidates, fn ($c) => $c['utc_start']->gt($now)));
+        usort($candidates, fn ($a, $b) => $a['utc_start'] <=> $b['utc_start']);
 
         // Deduplicate identical starts (stacked duplicate rules).
         $seen = [];
@@ -150,6 +150,7 @@ class SlotService
         }
 
         $timeOk = false;
+        $buffer = PHP_INT_MAX;
         foreach ($rules as $rule) {
             $ruleTz = $rule->timezone ?: 'UTC';
             $startInRule = $startUtc->setTimezone($ruleTz);
@@ -172,7 +173,7 @@ class SlotService
             $slotEnd = $startInRule->addMinutes($durationMinutes);
             if ($startInRule->gte($ruleStart) && $slotEnd->lte($ruleEnd)) {
                 $timeOk = true;
-                break;
+                $buffer = min($buffer, (int) $rule->buffer_minutes);
             }
         }
         if (! $timeOk) {
@@ -190,11 +191,33 @@ class SlotService
         $endExpr = $this->appointmentEndSql();
         $overlappingAppt = Appointment::where('professional_user_id', $professional->id)
             ->whereIn('status', ['pending', 'confirmed', 'in_progress'])
-            ->where('scheduled_at', '<', $endUtc)
-            ->whereRaw("$endExpr > ?", [$startUtc->toDateTimeString()])
+            ->where('scheduled_at', '<', $endUtc->addMinutes($buffer))
+            ->whereRaw("$endExpr > ?", [$startUtc->subMinutes($buffer)->toDateTimeString()])
             ->exists();
 
         return ! $overlappingAppt;
+    }
+
+    /**
+     * When a session may begin: at opening time, then every full and half
+     * hour. If the professional is open right now, also at the next quarter
+     * hour, so a client never waits long for someone who is free.
+     *
+     * @return list<CarbonImmutable>
+     */
+    private function starts(CarbonImmutable $open, CarbonImmutable $last, CarbonImmutable $now): array
+    {
+        $next = fn (CarbonImmutable $t, int $every) => $t->startOfHour()->addMinutes(intdiv($t->minute, $every) * $every + $every);
+        $starts = [$open];
+        for ($t = $next($open, 30); $t->lte($last); $t = $next($t, 30)) {
+            $starts[] = $t;
+        }
+        $soonest = $next($now->setTimezone($open->getTimezone()), 15);
+        if ($soonest->gt($open)) {
+            $starts[] = $soonest;
+        }
+
+        return array_values(array_filter($starts, fn ($t) => $t->gt($now) && $t->lte($last)));
     }
 
     private function appointmentEndSql(): string

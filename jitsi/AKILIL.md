@@ -14,10 +14,20 @@ Self-hosted **docker-jitsi-meet** (`stable-11146-2`) for private Akilil sessions
 
 ```bash
 cd jitsi
+./prepare-brand.sh   # once, before the first start
 docker compose up -d
 docker compose down
 docker compose logs -f web
 ```
+
+## Welcome page branding
+
+`custom-interface_config.js` sets `APP_NAME` for in-call chrome, but the bare
+welcome hero (`headerTitle` / subtitle) is compiled into `libs/app.bundle.min.js`
+for English. Overlay files under `.jitsi-meet-cfg/web/` (see `akilil-brand/` and
+compose volume mounts) replace `title.html`, `index.html` (cache-buster),
+`lang/main.json`, and a patched `app.bundle.min.js`. After changing the bundle,
+bump `?v=` in `index.html` so browsers drop the year-long cached script.
 
 ## Laravel
 

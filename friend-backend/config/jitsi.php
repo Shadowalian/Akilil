@@ -20,7 +20,9 @@ return [
         'audience' => env('JITSI_JWT_AUDIENCE', 'jitsi'),
         'subject' => env('JITSI_JWT_SUBJECT', '*'),
         'algorithm' => 'HS256',
-        'lifetime_seconds' => 60 * 60 * 2,
+        // For rooms without a fixed end (groups, live). Booked sessions use
+        // the moment their room locks.
+        'lifetime_seconds' => (int) env('JITSI_JWT_LIFETIME_SECONDS', 60 * 60 * 6),
     ],
 
     'room_prefix' => env('JITSI_ROOM_PREFIX', 'akilil-'),
@@ -37,9 +39,10 @@ return [
      */
     'iframe_config' => [
         'prejoinPageEnabled' => false,
-        'prejoinConfig.enabled' => false,
-        'enableLobby' => false,
-        'lobby.enabled' => false,
+        // prejoinConfig belongs in the server's custom-config.js only: Jitsi
+        // starts without camera and microphone when the link carries it.
+        // Never add enableLobby=false: Jitsi crashes on joining with it. The
+        // lobby is off on our server (ENABLE_LOBBY=0).
         'requireDisplayName' => false,
         'startWithAudioMuted' => false,
         'startWithVideoMuted' => false,
@@ -68,11 +71,17 @@ return [
         ],
         'p2p.enabled' => false,
         'interfaceConfig.APP_NAME' => 'Akilil Meet',
+        'interfaceConfig.NATIVE_APP_NAME' => 'Akilil',
+        'interfaceConfig.PROVIDER_NAME' => 'Akilil',
         'interfaceConfig.SHOW_JITSI_WATERMARK' => false,
         'interfaceConfig.SHOW_WATERMARK_FOR_GUESTS' => false,
+        'interfaceConfig.SHOW_BRAND_WATERMARK' => false,
         'interfaceConfig.SHOW_POWERED_BY' => false,
         'interfaceConfig.MOBILE_APP_PROMO' => false,
+        'interfaceConfig.HIDE_DEEP_LINKING_LOGO' => true,
+        'interfaceConfig.DEFAULT_BACKGROUND' => '#111314',
         'interfaceConfig.DEFAULT_LOGO_URL' => 'images/akilil-logo.svg',
+        'interfaceConfig.DEFAULT_WELCOME_PAGE_LOGO_URL' => 'images/akilil-logo.svg',
     ],
 
     /*
@@ -110,6 +119,9 @@ return [
         ],
 
         'broadcast_host' => [
+            // The host fills the screen. The apps hide the grid, so grid view
+            // would leave viewers with an empty page.
+            'disableTileView' => true,
             'startWithAudioMuted' => false,
             'startWithVideoMuted' => false,
             'disableFilmstripAutohiding' => false,
@@ -123,6 +135,9 @@ return [
         ],
 
         'broadcast_view' => [
+            // The host fills the screen. The apps hide the grid, so grid view
+            // would leave viewers with an empty page.
+            'disableTileView' => true,
             'startWithAudioMuted' => true,
             'startWithVideoMuted' => true,
             'disableInitialGUM' => true,

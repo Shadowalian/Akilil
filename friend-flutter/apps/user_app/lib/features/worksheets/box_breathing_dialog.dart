@@ -1,17 +1,19 @@
 import 'package:friend_user/l10n/tr.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:core/core.dart';
 
 /// Interactive Box Breathing Exercise (4s Inhale, 4s Hold, 4s Exhale, 4s Hold)
-/// Real-time animated breathing pacer with cycle counter and somatic cues.
+/// The sun over the lake rises as you breathe in and sets as you breathe out,
+/// and every full cycle lights a lantern.
 class BoxBreathingDialog extends StatefulWidget {
   const BoxBreathingDialog({super.key});
 
   static Future<void> show(BuildContext context) {
     return showDialog<void>(
       context: context,
-      barrierDismissible: true,
+      useSafeArea: false,
       builder: (_) => const BoxBreathingDialog(),
     );
   }
@@ -93,187 +95,123 @@ class _BoxBreathingDialogState extends State<BoxBreathingDialog>
     super.dispose();
   }
 
+  /// 0 with empty lungs, 1 with full ones.
+  late final Animation<double> _breath = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)), weight: 1),
+    TweenSequenceItem(tween: ConstantTween(1.0), weight: 1),
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0).chain(CurveTween(curve: Curves.easeInOut)), weight: 1),
+    TweenSequenceItem(tween: ConstantTween(0.0), weight: 1),
+  ]).animate(_controller);
+
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 420),
-        padding: const EdgeInsets.all(28),
-        decoration: BoxDecoration(
-          color: FriendColors.surface,
-          borderRadius: BorderRadius.circular(FriendRadii.large),
-          border: Border.all(color: FriendColors.border),
-          boxShadow: FriendElevation.card,
-        ),
+    final theme = Theme.of(context).textTheme;
+    return Material(
+      color: FriendColors.background,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: FriendColors.primaryLight,
-                    borderRadius: BorderRadius.circular(FriendRadii.small),
-                  ),
-                  child: const Icon(
-                    Icons.air_rounded,
-                    color: FriendColors.primary,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr('Box Breathing'),
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(color: FriendColors.textPrimary),
+            Expanded(
+              child: Stack(
+                children: [
+                  // The sun, or the moon, is the pacer.
+                  Positioned.fill(child: QuietCity(breath: _breath, lanterns: _cycleCount, calm: 100)),
+                  SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 12, 0),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(tr('Box Breathing'), style: theme.titleLarge?.copyWith(color: Colors.white)),
+                                  Text(tr('Slows your heart and calms your body'), style: theme.bodySmall?.copyWith(color: Colors.white)),
+                                ],
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: const Icon(Icons.close_rounded, color: Colors.white),
+                          ),
+                        ],
                       ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const WovenBand(),
+            SafeArea(
+              top: false,
+              child: FriendContentWidth(
+                maxWidth: 440,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(_phaseName, textAlign: TextAlign.center, style: theme.displayMedium),
+                      ),
+                      const SizedBox(height: 4),
                       Text(
-                        tr('Slows your heart and calms your body'),
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: FriendColors.textSecondary),
+                        _phaseHint,
+                        textAlign: TextAlign.center,
+                        style: theme.bodyMedium?.copyWith(color: FriendColors.textSecondary),
+                      ),
+                      const SizedBox(height: 16),
+                      // One bead for each second of the phase.
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (var i = 0; i < 4; i++)
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 300),
+                              width: 14,
+                              height: 14,
+                              margin: const EdgeInsets.symmetric(horizontal: 5),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: i <= 4 - _secondsInPhase ? FriendColors.accent : FriendColors.surfaceContainerHigh,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        trx('Completed cycles: $_cycleCount', 'የተጠናቀቁ ዙሮች፦ $_cycleCount'),
+                        textAlign: TextAlign.center,
+                        style: theme.labelMedium?.copyWith(color: FriendColors.textSecondary),
+                      ),
+                      const SizedBox(height: 16),
+                      FriendGlowButton(
+                        label: tr('Done Breathing'),
+                        expanded: true,
+                        onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],
                   ),
                 ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
-
-            // Animated Breathing Bubble
-            AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                final val = _controller.value;
-                double scale;
-                Color glowColor;
-
-                if (val < 0.25) {
-                  // Inhale: 0.7 -> 1.0
-                  final t = val / 0.25;
-                  scale = 0.75 + (0.25 * Curves.easeInOut.transform(t));
-                  glowColor = FriendColors.primary;
-                } else if (val < 0.50) {
-                  // Hold full: 1.0
-                  scale = 1.0;
-                  glowColor = FriendColors.green;
-                } else if (val < 0.75) {
-                  // Exhale: 1.0 -> 0.75
-                  final t = (val - 0.50) / 0.25;
-                  scale = 1.0 - (0.25 * Curves.easeInOut.transform(t));
-                  glowColor = FriendColors.accent;
-                } else {
-                  // Hold empty: 0.75
-                  scale = 0.75;
-                  glowColor = FriendColors.wood;
-                }
-
-                return Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Outer soft ripple
-                    Container(
-                      width: 220 * scale,
-                      height: 220 * scale,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: glowColor.withValues(alpha: 0.08),
-                      ),
-                    ),
-                    // Inner ring
-                    Container(
-                      width: 175 * scale,
-                      height: 175 * scale,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: glowColor.withValues(alpha: 0.16),
-                        border: Border.all(
-                          color: glowColor.withValues(alpha: 0.4),
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                    // Core bubble with countdown
-                    Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: [
-                            glowColor,
-                            glowColor.withValues(alpha: 0.85),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: glowColor.withValues(alpha: 0.35),
-                            blurRadius: 24,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '$_secondsInPhase',
-                              style: Theme.of(context).textTheme.headlineLarge?.copyWith(color: Colors.white),
-                            ),
-                            Text(
-                              _phaseLabel.toUpperCase(),
-                              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Colors.white.withValues(alpha: 0.9)),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 28),
-
-            Text(
-              _phaseHint,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(color: FriendColors.textSecondary),
-            ),
-            const SizedBox(height: 16),
-
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
-                color: FriendColors.background,
-                borderRadius: BorderRadius.circular(FriendRadii.pill),
-                border: Border.all(color: FriendColors.border),
               ),
-              child: Text(
-                trx('Completed cycles: $_cycleCount', 'የተጠናቀቁ ዙሮች፦ $_cycleCount'),
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: FriendColors.primaryDeep),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            FriendGlowButton(
-              label: tr('Done Breathing'),
-              onPressed: () => Navigator.of(context).pop(),
             ),
           ],
         ),
       ),
     );
   }
+
+  String get _phaseName => switch (_phaseLabel) {
+        'Inhale' => trx('Breathe in', 'ወደ ውስጥ ይተንፍሱ'),
+        'Exhale' => trx('Breathe out', 'ወደ ውጭ ይተንፍሱ'),
+        _ => trx('Hold', 'ይያዙ'),
+      };
 }

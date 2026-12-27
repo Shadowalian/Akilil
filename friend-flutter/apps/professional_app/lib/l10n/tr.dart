@@ -24,11 +24,20 @@ String trDate(String pattern, DateTime date) {
 }
 
 const Map<String, String> _am = {
+  "Couldn't load groups.": "ቡድኖችን መጫን አልተቻለም።",
+  "Couldn't load group.": "ቡድኑን መጫን አልተቻለም።",
+  "Couldn't load clients.": "ደንበኞችን መጫን አልተቻለም።",
+  "Couldn't open room": "ክፍሉን መክፈት አልተቻለም",
+  "Couldn't open video": "ቪዲዮውን መክፈት አልተቻለም",
+  "Couldn't save your notes.": "ማስታወሻዎን ማስቀመጥ አልተቻለም።",
+  "Can't reach Akilil servers. Check your internet and try again.": "የአክሊልን አገልጋይ ማግኘት አልተቻለም። ኢንተርኔትዎን አረጋግጠው እንደገና ይሞክሩ።",
+  "Refresh": "አድስ",
   "Couldn't load this record.": 'ይህን መዝገብ መጫን አልተቻለም።',
   "Couldn't open a conversation.": 'ውይይት መክፈት አልተቻለም።',
   "No note written for this session.": 'ለዚህ ቆይታ ማስታወሻ አልተጻፈም።',
   "Session": 'ቆይታ',
   // Catalogue names that come from the server.
+  "Can't reach Akilil right now. We keep trying and connect by ourselves.": "አሁን አክሊልን ማግኘት አልተቻለም። መሞከራችንን እንቀጥላለን፤ ሲመለስ በራሱ ይገናኛል።",
   'Faith & anxiety': 'እምነትና ጭንቀት',
   'Grief & meaning': 'ሐዘንና የሕይወት ትርጉም',
   'Mindful prayer': 'በተረጋጋ መንፈስ መጸለይ',
@@ -486,4 +495,20 @@ const Map<String, String> _am = {
   'A walk-in is a short, free, unscheduled chat with someone who needs to talk now. Turn on when you have time.': 'ድንገተኛ ቆይታ አሁኑኑ ማውራት ከሚፈልግ ሰው ጋር ያለ ቀጠሮ የሚደረግ አጭርና ነፃ ውይይት ነው። ጊዜ ሲኖርዎት ያብሩት።',
   'Going away, ill, or busy one afternoon? Add time off and clients cannot book you then, even inside your weekly hours. Sessions already booked are not cancelled.': 'ይጓዛሉ፣ ታመዋል ወይስ አንድ ከሰዓት ሥራ በዝቶብዎታል? የእረፍት ጊዜ ያክሉ፤ በሳምንታዊ ሰዓቶችዎ ውስጥም ቢሆን ደንበኞች በዚያ ጊዜ ሊይዙዎት አይችሉም። አስቀድመው የተያዙ ቆይታዎች አይሰረዙም።',
   'Clients cannot book you during these dates, even inside your weekly hours.': 'በሳምንታዊ ሰዓቶችዎ ውስጥም ቢሆን ደንበኞች በእነዚህ ቀናት ሊይዙዎት አይችሉም።',
+  'Tomorrow': 'ነገ',
+  'Awaiting confirmation': 'ማረጋገጫ በመጠበቅ ላይ',
+  'Not open yet': 'ገና አልተከፈተም',
+  'Saved.': 'ተቀምጧል።',
+  'Saving…': 'በማስቀመጥ ላይ…',
+  'The end time must be after the start time.': 'የማብቂያ ሰዓቱ ከመጀመሪያው ሰዓት በኋላ መሆን አለበት።',
+  'Couldn\'t save. Try again.': 'ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።',
+  'Couldn\'t load your time off.': 'የእረፍት ጊዜዎን መጫን አልተቻለም።',
+  'Ended': 'አብቅቷል',
+  'Declined': 'ተቀባይነት አላገኘም',
+  'Press back again to exit': 'ለመውጣት ተመለስን እንደገና ይጫኑ',
+  'Leave this session?': 'ከዚህ ክፍለ ጊዜ ይውጡ?',
+  'You may not be able to join your session again if you leave now.':
+      'አሁን ከወጡ ወደ ክፍለ ጊዜዎ እንደገና መግባት ላይችሉ ይችላሉ።',
+  'Leave session': 'ክፍለ ጊዜውን ለቀው ይውጡ',
+  'Stay in call': 'በጥሪው ይቆዩ',
 };

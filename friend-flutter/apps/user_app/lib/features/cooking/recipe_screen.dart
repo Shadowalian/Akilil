@@ -78,7 +78,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final recipe = _recipe;
-    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_loading) return const Scaffold(body: FriendLoader());
     if (recipe == null) {
       return Scaffold(
         appBar: AppBar(),

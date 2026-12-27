@@ -23,6 +23,11 @@ class PanelEnsureTwoFactorEnabled
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Off until the team turns ADMIN_REQUIRE_2FA=true (after HTTPS + authenticator rollout).
+        if (! config('akilil.admin.require_2fa')) {
+            return $next($request);
+        }
+
         $user = $request->user();
         if (! $user) {
             return $next($request);

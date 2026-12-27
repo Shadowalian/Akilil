@@ -345,6 +345,7 @@ class FamilyCareTest extends TestCase
             ->assertOk()->assertJsonPath('available_cents', 4000)->assertJsonPath('fees_cents', 1000);
 
         // Can't withdraw more than was earned; can withdraw what was.
+        \App\Models\PayoutAccount::create(['user_id' => $pro->id, 'bank_slug' => 'telebirr', 'bank_name' => 'telebirr', 'account_name' => 'Hana T', 'account_number' => '251911234567']);
         $this->actingAs($pro)->postJson('/api/professional/payouts', ['amount_cents' => 4001])
             ->assertStatus(422)->assertJsonPath('code', 'insufficient_earnings');
         $this->actingAs($pro)->postJson('/api/professional/payouts', ['amount_cents' => 4000])->assertCreated();

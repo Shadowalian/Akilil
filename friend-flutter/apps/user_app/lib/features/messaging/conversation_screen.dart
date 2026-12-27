@@ -7,11 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:core/core.dart';
 
-/// Single conversation thread. Polls `/messages?since_id=...` every
-/// 5s (Reverb is the future, see Task 8); sends via `POST /messages`.
-///
-/// The server expects `client_uuid` on the request so the user app can
-/// safely retry without producing duplicates.
+import '../auth/auth_controller.dart';
+
+/// One private conversation. Looks for new messages every 5 seconds while open.
 class ConversationScreen extends ConsumerStatefulWidget {
   const ConversationScreen({super.key, required this.conversationId});
   final String conversationId;
@@ -23,9 +21,15 @@ class ConversationScreen extends ConsumerStatefulWidget {
 class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
+
+  /// Newest first, as the server sends them.
   List<Map<String, dynamic>> _messages = [];
-  int? _lastId;
+  bool _loading = true;
+  bool _failed = false;
   bool _sending = false;
+
+  /// Kept until the message is through: trying again must not send it twice.
+  String? _outgoingId;
   Timer? _poll;
 
   @override
@@ -33,7 +37,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     super.initState();
     _refresh();
     // New replies show up while the thread is open.
-    _poll = Timer.periodic(const Duration(seconds: 5), (_) => _refresh().catchError((_) {}));
+    _poll = Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
   }
 
   @override
@@ -45,21 +49,31 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   }
 
   Future<void> _refresh() async {
-    final dio = ref.read(dioProvider);
-    final res = await dio.get<Map<String, dynamic>>(
-      '/conversations/${widget.conversationId}/messages',
-      queryParameters: _lastId == null ? null : {'since_id': _lastId},
-    );
-    final list = ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
-    if (list.isNotEmpty && mounted) {
+    try {
+      final res = await ref.read(dioProvider).get<Map<String, dynamic>>(
+            '/conversations/${widget.conversationId}/messages',
+            queryParameters: {'per_page': 100},
+          );
+      if (!mounted) return;
+      final before = _messages.firstOrNull?['id'];
       setState(() {
-        _messages = [..._messages, ...list];
-        _lastId = list.last['id'] as int? ?? _lastId;
+        _merge(((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>());
+        _loading = _failed = false;
       });
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      // Reading them here takes them off the unread count.
+      if (_messages.firstOrNull?['id'] != before) ref.read(messageInboxProvider.notifier).load();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _failed = _messages.isEmpty;
       });
     }
+  }
+
+  void _merge(List<Map<String, dynamic>> incoming) {
+    final byId = {for (final m in [..._messages, ...incoming]) m['id'] as int: m};
+    _messages = byId.values.toList()..sort((a, b) => (b['id'] as int).compareTo(a['id'] as int));
   }
 
   Future<void> _send() async {
@@ -67,26 +81,28 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     if (text.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
-      final dio = ref.read(dioProvider);
-      final res = await dio.post<Map<String, dynamic>>(
+      final res = await ref.read(dioProvider).post<Map<String, dynamic>>(
         '/conversations/${widget.conversationId}/messages',
-        data: {'body': text, 'client_uuid': DateTime.now().microsecondsSinceEpoch.toString()},
+        data: {
+          'message_type': 'text',
+          'content': text,
+          'client_uuid': _outgoingId ??= newMessageId(),
+        },
       );
-      final m = res.data?['data'] as Map<String, dynamic>?;
-      if (m != null) {
-        setState(() {
-          _messages = [..._messages, m];
-          _lastId = m['id'] as int? ?? _lastId;
-        });
-        _input.clear();
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
-        });
-      }
-    } on DioException {
       if (!mounted) return;
+      final sent = (res.data?['data'] as Map<String, dynamic>?) ?? res.data;
+      setState(() {
+        if (sent?['id'] is int) _merge([sent!]);
+      });
+      _outgoingId = null;
+      _input.clear();
+      ref.read(messageInboxProvider.notifier).load();
+      if (_scroll.hasClients) _scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    } catch (e) {
+      if (!mounted) return;
+      final fallback = trx("Couldn't send. Try again.", 'መላክ አልተቻለም። እንደገና ይሞክሩ።');
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Couldn't send. Try again.")),
+        SnackBar(content: Text(e is DioException && e.response != null ? apiErrorMessage(e.response?.data, fallback) : fallback)),
       );
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -95,126 +111,155 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return FriendTabScaffold(
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 24, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: const FriendBackButton(),
-            ),
-          ),
-          FriendPageHeader(
-            eyebrow: tr('Messages'),
-            title: tr('Conversation'),
-            subtitle: tr('Private, between the two of you.'),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              color: FriendColors.primary,
-              onRefresh: _refresh,
-              child: _messages.isEmpty
-                  ? ListView(
-                      children: [
-                        FriendEmptyState(
-                          icon: Icons.chat_bubble_outline,
-                          title: tr('Say hi'),
-                          message: tr('Start the conversation.'),
-                        ),
-                      ],
-                    )
-                  : ListView.builder(
-                      controller: _scroll,
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-                      itemCount: _messages.length,
-                      itemBuilder: (context, i) {
-                        final m = _messages[i];
-                        return _MessageBubble(msg: m);
-                      },
-                    ),
-            ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-              child: Row(
+    final theme = Theme.of(context).textTheme;
+    final me = ref.watch(currentUserProvider)?.id;
+    bool mine(Map<String, dynamic> m) => (m['sender'] as Map?)?['id'] == me;
+    final thread = (ref.watch(messageInboxProvider).valueOrNull ?? const <Map<String, dynamic>>[])
+        .where((c) => '${c['id']}' == widget.conversationId)
+        .firstOrNull;
+    final sender = _messages.where((m) => !mine(m)).map((m) => (m['sender'] as Map?)?['name'] as String?).nonNulls.firstOrNull;
+    final other = thread == null ? sender : conversationName(thread, me, fallback: sender ?? tr('Conversation'));
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: const FriendBackButton(),
+        titleSpacing: 4,
+        title: Row(
+          children: [
+            if (other != null) ...[FriendAvatar(initials: personInitial(other), size: 40), const SizedBox(width: 12)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      minLines: 1,
-                      maxLines: 4,
-                      decoration: InputDecoration(
-                        hintText: tr('Type a message'),
-                        isDense: true,
-                      ),
-                      onSubmitted: (_) => _send(),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    icon: _sending
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.send),
-                    onPressed: _sending ? null : _send,
-                  ),
+                  Text(other ?? tr('Conversation'), style: theme.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(tr('Private, between the two of you.'), style: theme.labelSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+          ],
+        ),
+        shape: const Border(bottom: BorderSide(color: FriendColors.border, width: 2)),
+      ),
+      body: FriendContentWidth(
+        child: Column(
+          children: [
+            Expanded(
+              child: _loading
+                  ? const FriendLoader()
+                  : _messages.isEmpty
+                      ? SingleChildScrollView(
+                          child: _failed
+                              ? FriendEmptyState(
+                                  icon: Icons.cloud_off_outlined,
+                                  title: trx("Couldn't load messages", 'መልዕክቶችን መጫን አልተቻለም'),
+                                  ctaLabel: tr('Try again'),
+                                  onCta: _refresh,
+                                )
+                              : FriendEmptyState(
+                                  icon: Icons.chat_bubble_outline,
+                                  title: tr('Say hi'),
+                                  message: tr('Start the conversation.'),
+                                ),
+                        )
+                      : ListView.builder(
+                          controller: _scroll,
+                          reverse: true,
+                          padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 16, FriendLayout.horizontal, 12),
+                          itemCount: _messages.length,
+                          itemBuilder: (context, i) => _MessageBubble(
+                            key: ValueKey(_messages[i]['id']),
+                            msg: _messages[i],
+                            fromMe: mine(_messages[i]),
+                          ),
+                        ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 8, FriendLayout.horizontal, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _input,
+                        minLines: 1,
+                        maxLines: 4,
+                        maxLength: 4000,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(hintText: tr('Type a message'), counterText: ''),
+                        onSubmitted: (_) => _send(),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    FriendChunky(
+                      onTap: _sending ? null : _send,
+                      semanticLabel: trx('Send', 'ላክ'),
+                      raised: true,
+                      radius: 18,
+                      color: FriendColors.primary,
+                      border: null,
+                      child: SizedBox(
+                        width: 54,
+                        height: 52,
+                        child: _sending
+                            ? const Center(
+                                child: SizedBox.square(
+                                  dimension: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
+                                ),
+                              )
+                            : const Icon(Icons.send_rounded, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _MessageBubble extends ConsumerWidget {
-  const _MessageBubble({required this.msg});
+class _MessageBubble extends StatelessWidget {
+  const _MessageBubble({super.key, required this.msg, required this.fromMe});
+
   final Map<String, dynamic> msg;
+  final bool fromMe;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final fromMe = (msg['from_user_id'] != null) && (msg['from_current_user'] == true);
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
     final createdAt = DateTime.tryParse(msg['created_at'] as String? ?? '');
+    const r = Radius.circular(20);
+    const tail = Radius.circular(5);
+    final text = (msg['content_encrypted'] as String?) ?? '';
     return Align(
       alignment: fromMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.75,
-        ),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 9),
+        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.75),
         decoration: BoxDecoration(
-          color: fromMe
-              ? FriendColors.primary
-              : Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
+          color: fromMe ? FriendColors.primary : FriendColors.surface,
+          border: fromMe ? null : Border.all(color: FriendColors.border, width: 2),
+          borderRadius: BorderRadius.only(topLeft: r, topRight: r, bottomLeft: fromMe ? r : tail, bottomRight: fromMe ? tail : r),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              (msg['body'] as String?) ?? '',
-              style: TextStyle(color: fromMe ? Colors.white : null),
+              text.isNotEmpty ? text : trx('Attachment', 'አባሪ'),
+              style: theme.bodyMedium?.copyWith(color: fromMe ? Colors.white : FriendColors.textPrimary),
             ),
             if (createdAt != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  trDate('h:mm a', createdAt),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: (fromMe ? Colors.white : FriendColors.textSecondary)
-                        .withValues(alpha: 0.7)),
-                ),
+              Text(
+                trDate('h:mm a', createdAt),
+                style: theme.labelSmall?.copyWith(color: fromMe ? Colors.white.withValues(alpha: 0.8) : FriendColors.textMuted),
               ),
           ],
         ),

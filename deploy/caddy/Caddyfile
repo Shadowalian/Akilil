@@ -1,0 +1,34 @@
+{$APP_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		-Server
+	}
+	reverse_proxy {$APP_UPSTREAM}
+}
+
+{$MEET_DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		# Only our own site may show a call inside a page.
+		Content-Security-Policy "frame-ancestors https://{$APP_DOMAIN}"
+		-X-Frame-Options
+		-Server
+	}
+	reverse_proxy {$MEET_UPSTREAM}
+}
+
+# Apps installed before https still call the API at http://IP/api. Keep
+# that working; send everything else to the https site.
+http://{$PUBLIC_IP} {
+	handle /api/* {
+		reverse_proxy {$APP_UPSTREAM}
+	}
+	handle {
+		redir https://{$APP_DOMAIN}{uri} permanent
+	}
+}

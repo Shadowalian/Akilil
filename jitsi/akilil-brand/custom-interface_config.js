@@ -1,0 +1,29 @@
+/* Akilil Meet — no public Jitsi branding */
+var interfaceConfig = interfaceConfig || {};
+
+interfaceConfig.APP_NAME = 'Akilil Meet';
+interfaceConfig.NATIVE_APP_NAME = 'Akilil';
+interfaceConfig.PROVIDER_NAME = 'Akilil';
+interfaceConfig.SHOW_JITSI_WATERMARK = false;
+interfaceConfig.SHOW_WATERMARK_FOR_GUESTS = false;
+interfaceConfig.SHOW_BRAND_WATERMARK = false;
+interfaceConfig.SHOW_POWERED_BY = false;
+interfaceConfig.SHOW_CHROME_EXTENSION_BANNER = false;
+interfaceConfig.MOBILE_APP_PROMO = false;
+interfaceConfig.DISABLE_JOIN_LEAVE_NOTIFICATIONS = false;
+interfaceConfig.DEFAULT_LOGO_URL = 'images/akilil-logo.svg';
+interfaceConfig.DEFAULT_WELCOME_PAGE_LOGO_URL = 'images/akilil-logo.svg';
+interfaceConfig.JITSI_WATERMARK_LINK = '';
+interfaceConfig.BRAND_WATERMARK_LINK = '';
+interfaceConfig.SUPPORT_URL = '';
+interfaceConfig.HIDE_DEEP_LINKING_LOGO = true;
+interfaceConfig.GENERATE_ROOMNAMES_ON_WELCOME_PAGE = false;
+interfaceConfig.DISPLAY_WELCOME_FOOTER = false;
+interfaceConfig.DISPLAY_WELCOME_PAGE_CONTENT = false;
+interfaceConfig.DISPLAY_WELCOME_PAGE_TOOLBAR_ADDITIONAL_CONTENT = false;
+interfaceConfig.VIDEO_QUALITY_LABEL_DISABLED = true;
+interfaceConfig.TOOLBAR_ALWAYS_VISIBLE = false;
+interfaceConfig.TOOLBAR_TIMEOUT = 4000;
+interfaceConfig.DEFAULT_BACKGROUND = '#111314';
+interfaceConfig.DEFAULT_LOCAL_DISPLAY_NAME = 'You';
+interfaceConfig.DEFAULT_REMOTE_DISPLAY_NAME = 'Guest';

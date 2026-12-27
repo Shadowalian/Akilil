@@ -56,6 +56,20 @@ class TherapyGroup extends Model
         return $this->hasMany(TherapyGroupMeeting::class);
     }
 
+    /** Asked in by the host, not answered yet. */
+    public function isInvited(User $user): bool
+    {
+        return $this->members()->where('user_id', $user->id)->where('status', 'invited')->exists();
+    }
+
+    /** What a client may see: open groups, and private ones they belong to or were invited to. */
+    public function scopeVisibleToClient($q, User $user)
+    {
+        return $q->where('status', 'active')->where(fn ($w) => $w
+            ->where('is_open', true)
+            ->orWhereHas('members', fn ($m) => $m->where('user_id', $user->id)->whereIn('status', ['active', 'invited'])));
+    }
+
     public function scopeActive($q)
     {
         return $q->where('status', 'active');

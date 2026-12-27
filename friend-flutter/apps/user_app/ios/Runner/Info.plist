@@ -16,6 +16,12 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>akilil</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Akilil needs your photos only when you choose one to add.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Akilil needs the camera for private video sessions.</string>
 	<key>NSMicrophoneUsageDescription</key>

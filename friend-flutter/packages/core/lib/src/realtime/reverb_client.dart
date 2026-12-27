@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../networking/server_connection.dart';
 import 'package:pusher_channels_flutter/pusher_channels_flutter.dart';
+
 
 /// Akilil broadcasts realtime events through Laravel Reverb, which speaks
 /// the Pusher protocol — so we use `pusher_channels_flutter` on mobile.
@@ -75,7 +78,7 @@ Future<void> connectReverb(
     apiKey: cfg.appKey,
     cluster: '',                       // Reverb ignores cluster
     useTLS: cfg.useTls,
-    authEndpoint: '${apiBase()}/broadcasting/auth',
+    authEndpoint: '${ref.read(serverConnectionProvider).baseUrl}/broadcasting/auth',
     onAuthorizer: (channelName, socketId, options) async {
       // The authorizer hit Laravel /broadcasting/auth which requires a
       // Sanctum token. We pass it via a standard Authorization header.
@@ -92,11 +95,3 @@ Future<void> connectReverb(
   await client.connect();
 }
 
-String apiBase() {
-  // Shared with Dio in api_client.dart. Duplicated here to avoid the
-  // circular import; if you change the build flag, change both.
-  return const String.fromEnvironment(
-    'FRIEND_API_BASE_URL',
-    defaultValue: 'http://13.140.131.249/api',
-  );
-}

@@ -8,11 +8,6 @@ import 'package:go_router/go_router.dart';
 import '../auth/auth_controller.dart';
 import 'care_team.dart';
 
-final _conversationsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/conversations');
-  return ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
-});
-
 /// Opens (or creates) the 1:1 thread with a professional you have booked.
 Future<void> openConversationWith(BuildContext context, WidgetRef ref, int userId) async {
   try {
@@ -33,7 +28,7 @@ class ConversationsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(_conversationsProvider);
+    final async = ref.watch(messageInboxProvider);
     final team = ref.watch(careTeamProvider).valueOrNull ?? const [];
     final me = ref.watch(currentUserProvider)?.id;
     final theme = Theme.of(context);
@@ -43,19 +38,19 @@ class ConversationsScreen extends ConsumerWidget {
       title: tr('Your conversations'),
       subtitle: tr('Message the professionals you have booked. Replies come during their working hours — this is not for emergencies.'),
       onRefresh: () async {
-        ref.invalidate(_conversationsProvider);
         ref.invalidate(careTeamProvider);
+        await ref.read(messageInboxProvider.notifier).load();
       },
       body: async.when(
         loading: () => const Padding(
           padding: EdgeInsets.all(40),
-          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          child: FriendLoader(),
         ),
         error: (_, _) => FriendEmptyState(
           icon: Icons.cloud_off_outlined,
-          title: "Couldn't load messages",
+          title: trx("Couldn't load messages", 'መልዕክቶችን መጫን አልተቻለም'),
           ctaLabel: tr('Try again'),
-          onCta: () => ref.invalidate(_conversationsProvider),
+          onCta: () => ref.read(messageInboxProvider.notifier).load(),
         ),
         data: (list) {
           final withThread = <int>{
@@ -74,7 +69,7 @@ class ConversationsScreen extends ConsumerWidget {
                   title: tr('No conversations yet'),
                   message: tr('Once you book a session you can message that professional here.'),
                   ctaLabel: tr('Find someone'),
-                  onCta: () => context.push('/'),
+                  onCta: () => context.go('/'),
                 ),
               for (final c in list) _ThreadTile(conversation: c, me: me),
               if (startable.isNotEmpty) ...[
@@ -108,13 +103,7 @@ class _ThreadTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final others = (conversation['participants'] as List? ?? const [])
-        .where((p) => (p['id'] as num?)?.toInt() != me)
-        .map((p) => (p['name'] ?? '').toString())
-        .toList();
-    final name = (conversation['title'] as String?)?.isNotEmpty == true
-        ? conversation['title'] as String
-        : (others.isEmpty ? 'Conversation' : others.join(', '));
+    final name = conversationName(conversation, me, fallback: tr('Conversation'));
     final last = conversation['last_message'] as Map?;
     final unread = (conversation['unread_count'] as num?)?.toInt() ?? 0;
     final at = DateTime.tryParse('${last?['created_at'] ?? conversation['last_message_at']}')?.toLocal();

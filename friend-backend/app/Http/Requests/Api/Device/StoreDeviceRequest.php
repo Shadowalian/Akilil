@@ -16,7 +16,7 @@ class StoreDeviceRequest extends FormRequest
             'app_version'  => ['nullable', 'string', 'max:32'],
             'os_version'   => ['nullable', 'string', 'max:32'],
             'device_model' => ['nullable', 'string', 'max:64'],
-            'locale'       => ['nullable', 'string', 'size:2'],
+            'locale'       => ['nullable', 'in:en,am,om,sw'],
         ];
     }
 }

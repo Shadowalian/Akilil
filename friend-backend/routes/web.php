@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Web\MarketingController;
+use App\Http\Controllers\Web\PasswordResetController;
 use Illuminate\Support\Facades\Route;
 
 // Task 12 — public marketing site. Blade + the shared Vite/Tailwind
@@ -30,6 +31,14 @@ foreach ($pages as $page) {
 Route::post('/contact', [MarketingController::class, 'contact'])
     ->middleware('throttle:5,1')
     ->name('contact.send');
+
+// The button in the password reset email. No session or cookies, so it also
+// works inside mail apps' own browsers.
+Route::withoutMiddleware('web')->middleware('throttle:20,1')->group(function () {
+    Route::get('/reset-password', [PasswordResetController::class, 'show'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'save']);
+    Route::post('/reset-password/new', [PasswordResetController::class, 'again']);
+});
 
 // Task 0.5 — design system preview. Review-only page used to confirm
 // the web tokens render correctly before any real screen work (Task 6+).

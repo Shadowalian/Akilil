@@ -51,10 +51,7 @@ class SessionCallChrome extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: Row(
                 children: [
-                  if (leading != null) ...[
-                    leading!,
-                    const SizedBox(width: 8),
-                  ],
+                  if (leading != null) ...[leading!, const SizedBox(width: 8)],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,12 +61,7 @@ class SessionCallChrome extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: friendFont(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                            letterSpacing: -0.2,
-                          ),
+                          style: friendFont(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16, letterSpacing: -0.2),
                         ),
                         if (subtitle != null)
                           Text(
@@ -97,13 +89,7 @@ class SessionCallChrome extends StatelessWidget {
 }
 
 class SessionChromeChip extends StatelessWidget {
-  const SessionChromeChip({
-    super.key,
-    required this.icon,
-    required this.label,
-    this.onTap,
-    this.danger = false,
-  });
+  const SessionChromeChip({super.key, required this.icon, required this.label, this.onTap, this.danger = false});
 
   final IconData icon;
   final String label;
@@ -125,9 +111,7 @@ class SessionChromeChip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(FriendRadii.pill),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.22),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -136,12 +120,7 @@ class SessionChromeChip extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   label,
-                  style: friendFont(
-                    color: fg,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    letterSpacing: -0.1,
-                  ),
+                  style: friendFont(color: fg, fontWeight: FontWeight.w700, fontSize: 13, letterSpacing: -0.1),
                 ),
               ],
             ),
@@ -175,34 +154,20 @@ class SessionConnectingView extends StatelessWidget {
                   Container(
                     width: 72,
                     height: 72,
-                    decoration: BoxDecoration(
-                      color: FriendColors.primary.withValues(alpha: 0.14),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.videocam_rounded,
-                      color: FriendColors.primary,
-                      size: 34,
-                    ),
+                    decoration: BoxDecoration(color: FriendColors.primary.withValues(alpha: 0.14), shape: BoxShape.circle),
+                    child: const Icon(Icons.videocam_rounded, color: FriendColors.primary, size: 34),
                   ),
                   const SizedBox(height: 20),
                   const SizedBox(
                     width: 28,
                     height: 28,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: FriendColors.primary,
-                    ),
+                    child: CircularProgressIndicator(strokeWidth: 2.5, color: FriendColors.primary),
                   ),
                   const SizedBox(height: 16),
                   Text(
                     message,
                     textAlign: TextAlign.center,
-                    style: friendFont(
-                      color: FriendColors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                    ),
+                    style: friendFont(color: FriendColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 16),
                   ),
                 ],
               ),

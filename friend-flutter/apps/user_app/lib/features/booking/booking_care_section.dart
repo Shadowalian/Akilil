@@ -108,6 +108,9 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
   }
 
   Future<void> _load() async {
+    // With nothing to fetch this would finish while the page is still building.
+    await null;
+    if (!mounted) return;
     final dio = ref.read(dioProvider);
     try {
       if (_offersMinors || _formats.contains('family')) {

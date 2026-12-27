@@ -8,6 +8,7 @@ import 'package:core/core.dart';
 
 final _ventsProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   final res = await dio.get<Map<String, dynamic>>('/vents');
   return ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
@@ -95,7 +96,7 @@ class _VentsScreenState extends ConsumerState<VentsScreen> {
           async.when(
             loading: () => const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              child: FriendLoader(),
             ),
             error: (_, __) => FriendEmptyState(
               icon: Icons.cloud_off_outlined,

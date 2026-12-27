@@ -26,6 +26,7 @@ class TherapyGroupResource extends JsonResource
                 fn () => $this->active_members_count ?? $this->activeMembers->count()
             ),
             'is_member' => $this->when(isset($this->is_member), (bool) $this->is_member),
+            'is_invited' => $this->when(isset($this->is_invited), (bool) $this->is_invited),
             'professional' => $this->whenLoaded('professional', fn () => $this->professional?->only(['id', 'name', 'avatar_path'])),
             'created_at' => optional($this->created_at)?->toIso8601String(),
         ];

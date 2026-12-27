@@ -52,3 +52,11 @@ Sends one message, in the app and by email, to all clients, all professionals, p
 
 ## Audit log
 Every change made by staff is recorded with who, when, from where, and before/after values. Passwords, two-step secrets, journal text, messages, notes and safety plans are stored as `[redacted]`.
+
+## Free and paid sessions
+- **Free:** a request until the professional accepts. They can decline.
+- **Paid:** confirmed as soon as it is paid. The professional cannot decline it, only cancel it, and that always returns the full amount to the client's wallet.
+
+To remove every one-to-one session from both apps, make a backup first, then run on the server:
+`docker compose exec app php artisan akilil:clear-sessions`
+Unfinished paid sessions are refunded. Notes, reviews and payment history stay.

@@ -44,6 +44,8 @@ class _SessionHostScreenState extends ConsumerState<SessionHostScreen> {
           _displayName = data['display_name'] as String;
         }
         _loading = false;
+        final id = int.tryParse(widget.appointmentId);
+        if (id != null) SessionReminders.instance.joined(id);
         if (_roomUrl == null || _roomUrl!.isEmpty) {
           _error = "Couldn't open the session room.";
         }
@@ -61,6 +63,30 @@ class _SessionHostScreenState extends ConsumerState<SessionHostScreen> {
         _error = "Couldn't open the session room.";
       });
     }
+  }
+
+  /// Finish for everyone: marks the session done and books the earnings, then
+  /// on to the notes.
+  Future<void> _end() async {
+    final dio = ref.read(dioProvider);
+    for (var attempt = 1; ; attempt++) {
+      try {
+        await dio.post<Map<String, dynamic>>('/appointments/${widget.appointmentId}/session/end');
+        break;
+      } on DioException catch (e) {
+        if (!mounted) return;
+        if (attempt < 3 && e.response == null) {
+          await Future<void>.delayed(const Duration(seconds: 1));
+          continue;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(apiErrorMessage(e.response?.data, tr("The session couldn't be marked as finished. Open it again and end it."))),
+        ));
+        _leave();
+        return;
+      }
+    }
+    if (mounted) context.go('/sessions/${widget.appointmentId}/notes');
   }
 
   void _leave() {
@@ -127,13 +153,15 @@ class _SessionHostScreenState extends ConsumerState<SessionHostScreen> {
 
     return Scaffold(
       backgroundColor: FriendDarkColors.background,
-      body: SafeArea(
-        child: JitsiSessionView(
-          roomUrl: _roomUrl!,
-          jwt: _jwt,
-          displayName: _displayName,
-          onLeave: _leave,
-        ),
+      // The chat inside the call makes room for the keyboard itself.
+      resizeToAvoidBottomInset: false,
+      body: JitsiSessionView(
+        roomUrl: _roomUrl!,
+        jwt: _jwt,
+        displayName: _displayName,
+        onLeave: _leave,
+        onEnd: _end,
+        isHost: true,
       ),
     );
   }

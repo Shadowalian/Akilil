@@ -9,16 +9,19 @@ void _toast(BuildContext context, String message) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
 final myProfileProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.keepFresh();
   final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/me/professional-profile');
   return res.data ?? const {};
 });
 
 final myRecipesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
   final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/recipes');
   return ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
 });
 
 final _myStreamsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
   final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/live-streams', queryParameters: {'mine': 1});
   return ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
 });
@@ -44,7 +47,7 @@ class RecipesScreen extends ConsumerWidget {
         label: Text(tr('New recipe')),
       ),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const FriendLoader(),
         error: (e, _) => FriendEmptyState(
           icon: Icons.restaurant_menu_rounded,
           title: tr('Recipes are for chefs'),
@@ -220,7 +223,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_loading) return const Scaffold(body: FriendLoader());
     Widget num(TextEditingController c, String label) => Expanded(
           child: TextField(
             controller: c,
@@ -310,22 +313,20 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
                     ]),
                     const SizedBox(height: 8),
                     Row(children: [
-                      SizedBox(
-                        width: 84,
+                      Expanded(
                         child: TextField(
                           controller: _ingredients[i].quantity,
                           decoration: InputDecoration(labelText: tr('Amount')),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      SizedBox(
-                        width: 96,
+                      Expanded(
                         child: TextField(
                           controller: _ingredients[i].unit,
                           decoration: InputDecoration(labelText: tr('Unit')),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       FilterChip(
                         label: Text(tr('Optional')),
                         showCheckmark: false,
@@ -445,59 +446,40 @@ class LiveStudioScreen extends ConsumerWidget {
   const LiveStudioScreen({super.key});
 
   Future<void> _create(BuildContext context, WidgetRef ref, Map<String, dynamic> profile) async {
-    final isChef = profile['is_chef'] == true;
-    final title = TextEditingController();
-    final ok = await showDialog<bool>(
+    final made = await showModalBottomSheet<({Object? id, bool now})>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (_) => _NewBroadcastSheet(isChef: profile['is_chef'] == true),
+    );
+    ref.invalidate(_myStreamsProvider);
+    if (made == null || !context.mounted) return;
+    if (!made.now) return _toast(context, trx('Scheduled. Tap Start when it is time.', 'ታቅዷል። ሰዓቱ ሲደርስ ጀምር የሚለውን ይንኩ።'));
+    await context.push('/live/${made.id}/host');
+    ref.invalidate(_myStreamsProvider);
+  }
+
+  /// Ends a broadcast that is on air, or cancels one that has not started.
+  Future<void> _close(BuildContext context, WidgetRef ref, Map<String, dynamic> s) async {
+    final live = s['status'] == 'live';
+    final sure = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: Text(isChef ? 'Schedule a live cook-along' : tr('New live broadcast')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: title, autofocus: true, decoration: InputDecoration(labelText: tr('Title'))),
-            const SizedBox(height: 8),
-            Text(
-              isChef
-                  ? tr('Viewers need time to shop, so cook-alongs are announced at least 24 hours ahead with their recipe.')
-                  : tr('Go live now, or pick a time so people can plan to join.'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
+        title: Text(live ? tr('End the broadcast?') : trx('Cancel this broadcast?', 'ስርጭቱ ይሰረዝ?')),
+        content: live ? Text(tr('Everyone watching will be disconnected.')) : null,
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Cancel'))),
-          if (!isChef) TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Go live now'))),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Schedule'))),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(trx('Go back', 'ተመለስ'))),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(live ? tr('End') : trx('Cancel it', 'ሰርዝ'))),
         ],
       ),
     );
-    if (ok == null || title.text.trim().length < 3 || !context.mounted) return;
-
-    int? recipeId;
-    DateTime? when;
-    if (isChef) {
-      recipeId = await pickPublishedRecipe(context, ref);
-      if (recipeId == null || !context.mounted) return;
-    }
-    if (ok) {
-      when = await pickDateTime(
-        context,
-        earliest: DateTime.now().add(Duration(hours: isChef ? 25 : 1)),
-      );
-      if (when == null || !context.mounted) return;
-    }
+    if (sure != true) return;
     try {
-      final res = await ref.read(dioProvider).post<Map<String, dynamic>>('/live-streams', data: {
-        'title': title.text.trim(),
-        if (when != null) 'scheduled_at': when.toUtc().toIso8601String(),
-        if (recipeId != null) 'recipe_id': recipeId,
-      });
-      ref.invalidate(_myStreamsProvider);
-      if (!context.mounted) return;
-      if (!ok) context.push('/live/${res.data?['stream']?['id']}/host');
-    } on DioException catch (e) {
-      if (context.mounted) _toast(context, apiErrorMessage(e.response?.data, tr('Could not create broadcast')));
+      await ref.read(dioProvider).post('/live-streams/${s['id']}/end');
+    } catch (e) {
+      if (context.mounted) _toast(context, _whyNot(e));
     }
+    ref.invalidate(_myStreamsProvider);
   }
 
   @override
@@ -523,8 +505,13 @@ class LiveStudioScreen extends ConsumerWidget {
               message: tr('Clinical sessions are private and are never broadcast.'),
             )
           : async.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => const FriendEmptyState(icon: Icons.cloud_off_outlined, title: "Couldn't load broadcasts"),
+              loading: () => const FriendLoader(),
+              error: (_, _) => FriendEmptyState(
+                icon: Icons.cloud_off_outlined,
+                title: trx("Couldn't load broadcasts", 'ስርጭቶችን መጫን አልተቻለም'),
+                ctaLabel: tr('Try again'),
+                onCta: () => ref.invalidate(_myStreamsProvider),
+              ),
               data: (list) => list.isEmpty
                   ? FriendEmptyState(
                       icon: Icons.sensors_rounded,
@@ -537,31 +524,200 @@ class LiveStudioScreen extends ConsumerWidget {
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
                         children: [
                           for (final s in list)
-                            Card(
-                              child: ListTile(
-                                title: Text((s['title'] ?? '').toString()),
-                                subtitle: Text([
-                                  (s['status'] ?? '').toString(),
-                                  if (DateTime.tryParse('${s['scheduled_at']}') case final d?)
-                                    trDate('EEE MMM d · h:mm a', d.toLocal()),
-                                  if (s['status'] == 'ended')
-                                    '${s['total_viewers']} viewers · gifts ${formatMoney(s['gifts_total_cents'] as num?)}',
-                                ].join(' · ')),
-                                trailing: (s['status'] == 'scheduled' || s['status'] == 'live')
-                                    ? FilledButton(
-                                        onPressed: () async {
-                                          await context.push('/live/${s['id']}/host');
-                                          ref.invalidate(_myStreamsProvider);
-                                        },
-                                        child: Text(s['status'] == 'live' ? 'Rejoin' : tr('Start')),
-                                      )
-                                    : null,
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _BroadcastCard(
+                                stream: s,
+                                onOpen: () async {
+                                  await context.push('/live/${s['id']}/host');
+                                  ref.invalidate(_myStreamsProvider);
+                                },
+                                onClose: () => _close(context, ref, s),
                               ),
                             ),
                         ],
                       ),
                     ),
             ),
+    );
+  }
+}
+
+String _whyNot(Object e) {
+  final fallback = trx("That didn't go through. Check your connection and try again.", 'አልተሳካም። ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።');
+  return e is DioException && e.response != null ? apiErrorMessage(e.response?.data, fallback) : fallback;
+}
+
+/// Title, then "Go live now" or a time. Anything missing or refused is said
+/// right here; the form never closes without having done something.
+class _NewBroadcastSheet extends ConsumerStatefulWidget {
+  const _NewBroadcastSheet({required this.isChef});
+  final bool isChef;
+
+  @override
+  ConsumerState<_NewBroadcastSheet> createState() => _NewBroadcastSheetState();
+}
+
+class _NewBroadcastSheetState extends ConsumerState<_NewBroadcastSheet> {
+  final _title = TextEditingController();
+  String? _titleError;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit({required bool now}) async {
+    final title = _title.text.trim();
+    setState(() {
+      _error = null;
+      _titleError = title.length < 3
+          ? trx('Write a title first, at least 3 letters. Viewers see it.', 'መጀመሪያ ቢያንስ 3 ፊደል ያለው ርዕስ ይጻፉ። ተመልካቾች ያዩታል።')
+          : null;
+    });
+    if (_titleError != null) return;
+    int? recipeId;
+    DateTime? when;
+    if (widget.isChef) {
+      recipeId = await pickPublishedRecipe(context, ref);
+      if (recipeId == null || !mounted) return;
+    }
+    if (!now) {
+      when = await pickDateTime(context, earliest: DateTime.now().add(widget.isChef ? const Duration(hours: 25) : const Duration(minutes: 30)));
+      if (when == null || !mounted) return;
+    }
+    setState(() => _busy = true);
+    try {
+      final res = await ref.read(dioProvider).post<Map<String, dynamic>>('/live-streams', data: {
+        'title': title,
+        if (when != null) 'scheduled_at': when.toUtc().toIso8601String(),
+        if (recipeId != null) 'recipe_id': recipeId,
+      });
+      if (mounted) Navigator.pop(context, (id: (res.data?['stream'] as Map?)?['id'], now: now));
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = _whyNot(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 22, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(widget.isChef ? trx('Schedule a live cook-along', 'የቀጥታ ምግብ ማብሰያ ያቅዱ') : tr('New live broadcast'), style: theme.titleLarge),
+            const SizedBox(height: 6),
+            Text(
+              widget.isChef
+                  ? tr('Viewers need time to shop, so cook-alongs are announced at least 24 hours ahead with their recipe.')
+                  : tr('Go live now, or pick a time so people can plan to join.'),
+              style: theme.bodyMedium,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _title,
+              autofocus: true,
+              maxLength: 160,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) {
+                if (_titleError != null) setState(() => _titleError = null);
+              },
+              decoration: InputDecoration(labelText: tr('Title'), errorText: _titleError, errorMaxLines: 3, counterText: ''),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: theme.bodyMedium?.copyWith(color: FriendColors.error)),
+            ],
+            const SizedBox(height: 18),
+            if (!widget.isChef) ...[
+              FriendGlowButton(
+                label: tr('Go live now'),
+                icon: Icons.sensors_rounded,
+                expanded: true,
+                busy: _busy,
+                onPressed: () => _submit(now: true),
+              ),
+              const SizedBox(height: 10),
+            ],
+            FriendGlowButton(
+              label: trx('Pick a time', 'ሰዓት ይምረጡ'),
+              icon: Icons.event_rounded,
+              expanded: true,
+              secondary: !widget.isChef,
+              onPressed: _busy ? null : () => _submit(now: false),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BroadcastCard extends StatelessWidget {
+  const _BroadcastCard({required this.stream, required this.onOpen, required this.onClose});
+  final Map<String, dynamic> stream;
+  final VoidCallback onOpen;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final status = '${stream['status']}';
+    final live = status == 'live';
+    final (label, color) = switch (status) {
+      'live' => (trx('Live now', 'አሁን በቀጥታ'), FriendColors.live),
+      'scheduled' => (tr('Upcoming'), FriendColors.success),
+      'cancelled' => (tr('Cancelled'), FriendColors.error),
+      _ => (tr('Ended'), FriendColors.textSecondary),
+    };
+    final gifts = formatMoney(stream['gifts_total_cents'] as num?);
+    return CandyCard(
+      tint: live ? FriendColors.live : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('${stream['title'] ?? ''}', style: theme.titleMedium)),
+              const SizedBox(width: 8),
+              FriendStatusChip(label: label, color: color),
+            ],
+          ),
+          if (DateTime.tryParse('${stream['scheduled_at']}') case final at?)
+            Text(trDate('EEE d MMM, h:mm a', at), style: theme.bodySmall),
+          if (status == 'ended')
+            Text(
+              trx('${stream['total_viewers'] ?? 0} viewers · gifts $gifts', '${stream['total_viewers'] ?? 0} ተመልካቾች · ስጦታ $gifts'),
+              style: theme.bodySmall,
+            ),
+          if (live || status == 'scheduled') ...[
+            const SizedBox(height: 12),
+            FriendGlowButton(
+              label: live ? trx('Rejoin', 'ተመልሰው ይግቡ') : tr('Start'),
+              icon: Icons.sensors_rounded,
+              onPressed: onOpen,
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: FriendColors.error),
+              onPressed: onClose,
+              child: Text(live ? trx('End broadcast', 'ስርጭቱን ጨርስ') : trx('Cancel it', 'ሰርዝ')),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -600,8 +756,8 @@ class _LiveHostScreenState extends ConsumerState<LiveHostScreen> {
         _stream = (res.data?['stream'] as Map?)?.cast<String, dynamic>();
         _feed = LiveFeedController(dio: _dio, streamId: int.parse(widget.streamId))..start();
       });
-    } on DioException catch (e) {
-      if (mounted) setState(() => _error = apiErrorMessage(e.response?.data, "Couldn't start the broadcast"));
+    } catch (e) {
+      if (mounted) setState(() => _error = _whyNot(e));
     }
   }
 
@@ -620,7 +776,11 @@ class _LiveHostScreenState extends ConsumerState<LiveHostScreen> {
     if (sure != true) return;
     try {
       await _dio.post('$_base/end');
-    } catch (_) {}
+    } catch (e) {
+      // Still on air: stay, so the host can press End again.
+      if (mounted) _toast(context, _whyNot(e));
+      return;
+    }
     if (mounted) context.pop();
   }
 
@@ -637,7 +797,7 @@ class _LiveHostScreenState extends ConsumerState<LiveHostScreen> {
         appBar: AppBar(),
         body: FriendEmptyState(
           icon: Icons.sensors_off_rounded,
-          title: "Can't go live yet",
+          title: trx("Can't go live yet", 'ገና በቀጥታ መተላለፍ አይቻልም'),
           message: _error,
           ctaLabel: tr('Try again'),
           onCta: _start,
@@ -647,7 +807,7 @@ class _LiveHostScreenState extends ConsumerState<LiveHostScreen> {
     final feed = _feed;
     final session = _session;
     if (feed == null || session == null) {
-      return const Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(backgroundColor: Colors.black, body: FriendLoader());
     }
     final stream = _stream ?? const {};
     return Scaffold(
@@ -760,7 +920,7 @@ class _CareSettingsScreenState extends ConsumerState<CareSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_loading) return const Scaffold(body: FriendLoader());
 
     Widget chips(Map<String, String> options, Set<String> selected) => Wrap(
           spacing: 8,

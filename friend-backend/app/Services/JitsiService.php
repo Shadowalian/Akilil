@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Appointment;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Firebase\JWT\JWT;
 use Illuminate\Support\Str;
 
@@ -72,15 +73,21 @@ class JitsiService
      * Mint a JWT for a user joining a room. Returns null when JWT auth is
      * disabled (the default against meet.jit.si).
      *
-     * @param  bool  $asModerator  Professionial/host gets Jitsi moderator rights.
+     * @param  bool  $asModerator  Professional/host gets Jitsi moderator rights.
+     * @param  CarbonInterface|null  $closesAt  When this room locks. The token
+     *         lasts until then, so a dropped call can always reconnect.
      */
-    public function issueToken(User $user, string $roomName, bool $asModerator = false, string $mode = 'consult'): ?string
+    public function issueToken(User $user, string $roomName, bool $asModerator = false, string $mode = 'consult', ?CarbonInterface $closesAt = null): ?string
     {
         if (! config('jitsi.use_jwt')) {
             return null;
         }
 
         $now = now()->timestamp;
+        $expires = max(
+            $closesAt?->timestamp ?? $now + (int) config('jitsi.jwt.lifetime_seconds'),
+            $now + 15 * 60,
+        );
         // Being platform staff does not make someone a moderator of a
         // private room; only the host of this room is.
         $isModerator = $asModerator;
@@ -91,14 +98,16 @@ class JitsiService
             // Prosody accepts * for single-tenant docker deployments.
             'sub' => config('jitsi.jwt.subject', '*'),
             'room' => $roomName,
-            'exp' => $now + (int) config('jitsi.jwt.lifetime_seconds'),
+            'exp' => $expires,
             'iat' => $now,
             'nbf' => $now,
             'context' => [
                 'user' => [
                     'id' => (string) $user->id,
+                    // Everyone in the room can read this block: name only,
+                    // never the email address.
                     'name' => $user->name,
-                    'email' => $user->email,
+                    // Read by the token_affiliation module on our Jitsi server.
                     'moderator' => $isModerator ? 'true' : 'false',
                     // Read by the visitors / permissions modules when enabled.
                     'role' => $mode === 'broadcast_view' ? 'visitor' : 'participant',
@@ -126,12 +135,12 @@ class JitsiService
      *
      * @return array{room_name:string, room_url:string, token:?string, is_host:bool, provider:string, mode:string, can_publish:bool}
      */
-    public function sessionFor(User $user, string $roomName, string $mode, bool $isHost): array
+    public function sessionFor(User $user, string $roomName, string $mode, bool $isHost, ?CarbonInterface $closesAt = null): array
     {
         return [
             'room_url'    => $this->roomUrlFor($roomName, $mode),
             'room_name'   => $roomName,
-            'token'       => $this->issueToken($user, $roomName, $isHost, $mode),
+            'token'       => $this->issueToken($user, $roomName, $isHost, $mode, $closesAt),
             'is_host'     => $isHost,
             'provider'    => 'jitsi',
             'mode'        => $mode,
@@ -157,7 +166,7 @@ class JitsiService
         return [
             'room_name' => $room['room_name'],
             'room_url' => $room['room_url'],
-            'token' => $this->issueToken($user, $room['room_name'], $asModerator),
+            'token' => $this->issueToken($user, $room['room_name'], $asModerator, closesAt: $appointment->joinWindow()[1] ?? null),
             'jwt_required' => (bool) config('jitsi.use_jwt'),
             'is_host' => $asModerator,
         ];

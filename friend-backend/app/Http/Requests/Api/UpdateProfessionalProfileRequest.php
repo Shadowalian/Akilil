@@ -13,6 +13,7 @@ class UpdateProfessionalProfileRequest extends FormRequest
         return [
             'bio'                      => ['sometimes', 'nullable', 'string', 'max:5000'],
             'experience_years'         => ['sometimes', 'integer', 'min:0', 'max:80'],
+            'experience_summary'       => ['sometimes', 'nullable', 'string', 'max:3000'],
             'hourly_rate_cents'        => ['sometimes', 'integer', 'min:0', 'max:'.(int) config('akilil.pricing.max_session_cents')],
             'session_duration_minutes' => ['sometimes', 'integer', 'min:15', 'max:240'],
             'is_accepting_clients'     => ['sometimes', 'boolean'],

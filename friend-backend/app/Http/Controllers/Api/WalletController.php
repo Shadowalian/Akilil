@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
+use App\Services\Payments\FakeGateway;
+use App\Services\Payments\PaymentGateway;
+use App\Services\Payments\VerifiedPayment;
 use App\Services\WalletService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,7 +14,10 @@ use Illuminate\Validation\Rule;
 
 class WalletController extends Controller
 {
-    public function __construct(private readonly WalletService $wallets) {}
+    public function __construct(
+        private readonly WalletService $wallets,
+        private readonly PaymentGateway $gateway,
+    ) {}
 
     /** GET /api/me/wallet — current balance + lifetime totals. */
     public function show(Request $request): JsonResponse
@@ -24,6 +30,8 @@ class WalletController extends Controller
             'pending_cents'        => $wallet->pending_cents,
             'lifetime_topup_cents' => $wallet->lifetime_topup_cents,
             'lifetime_spent_cents' => $wallet->lifetime_spent_cents,
+            // The app shows "Test mode" while this is true.
+            'test_mode'            => $this->gateway->isTest(),
         ]);
     }
 
@@ -60,7 +68,29 @@ class WalletController extends Controller
             'checkout_url'   => $result['session']->url,
             'transaction_id' => $result['transaction']->id,
             'reference'      => $result['session']->reference,
+            'return_url'     => route('payments.return'),
+            'test_mode'      => $this->gateway->isTest(),
         ], 201);
+    }
+
+    /**
+     * POST /api/wallet/topup/{reference}/verify — called by the app when the
+     * person comes back from the payment page. Asks the provider directly.
+     */
+    public function verify(Request $request, string $reference): JsonResponse
+    {
+        Transaction::where('gateway_reference', $reference)
+            ->where('user_id', $request->user()->id)
+            ->where('type', 'topup')
+            ->firstOrFail();
+        $tx = $this->wallets->settleTopup($reference);
+
+        return response()->json([
+            'status'        => $tx->status,
+            'amount_cents'  => $tx->amount_cents,
+            'currency'      => $tx->currency,
+            'balance_cents' => $this->wallets->walletFor($request->user())->balance_cents,
+        ]);
     }
 
     /**
@@ -75,12 +105,11 @@ class WalletController extends Controller
         // Only on a developer machine or in tests, and only while the fake
         // gateway is the one in use. Debug mode alone is not enough.
         if (! app()->environment(['local', 'testing'])
-            || ! app(\App\Services\Payments\PaymentGateway::class) instanceof \App\Services\Payments\FakeGateway) {
+            || ! $this->gateway instanceof FakeGateway) {
             abort(404);
         }
-        $tx = $this->wallets->completeTopup($reference, [
-            'source' => 'fake_confirm_endpoint',
-        ]);
+        $this->gateway->settle($reference, VerifiedPayment::SUCCEEDED);
+        $tx = $this->wallets->settleTopup($reference);
         return response()->json([
             'status'   => $tx->status,
             'tx_id'    => $tx->id,

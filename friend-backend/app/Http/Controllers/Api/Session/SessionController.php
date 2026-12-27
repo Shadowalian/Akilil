@@ -31,10 +31,10 @@ class SessionController extends Controller
             ]);
         }
 
-        // Listening requests must be accepted before either side can open video.
-        if (($appt->kind ?? 'scheduled') === 'listening_request' && $appt->status === 'pending') {
+        // Free sessions must be accepted before either side can open video.
+        if ($appt->awaitsProfessional()) {
             throw ValidationException::withMessages([
-                'status' => ['Waiting for the listener to accept this request.'],
+                'status' => ['The professional has not accepted this session yet.'],
             ]);
         }
 
@@ -83,7 +83,7 @@ class SessionController extends Controller
                 $jitsi = [
                     'room_name' => $existing->room_name,
                     'room_url' => $this->jitsi->roomUrlFor($existing->room_name),
-                    'token' => $this->jitsi->issueToken($user, $existing->room_name, $isHost),
+                    'token' => $this->jitsi->issueToken($user, $existing->room_name, $isHost, closesAt: $appt->joinWindow()[1] ?? null),
                     'is_host' => $isHost,
                 ];
                 $existing->update([

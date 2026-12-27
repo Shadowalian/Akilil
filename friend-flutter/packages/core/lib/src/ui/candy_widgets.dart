@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/design_tokens.dart';
+import 'buddy.dart';
+import 'playful.dart';
 
 // ─── Canvas ─────────────────────────────────────────────────────────────────
 
@@ -117,7 +119,7 @@ class FriendSectionLabel extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Expanded(child: Text(label, style: theme.textTheme.titleMedium)),
+          Expanded(child: Text(label, style: theme.textTheme.titleLarge)),
           if (action != null && onAction != null)
             GestureDetector(
               onTap: onAction,
@@ -128,7 +130,8 @@ class FriendSectionLabel extends StatelessWidget {
                   action!,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: FriendColors.primary,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -137,6 +140,17 @@ class FriendSectionLabel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Under every page: the place short messages ("Couldn't join…") appear. A
+/// page without a [Scaffold] around it shows none of them, not even errors.
+class TabStage extends StatelessWidget {
+  const TabStage({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Scaffold(backgroundColor: Colors.transparent, resizeToAvoidBottomInset: false, body: child);
 }
 
 /// Wraps tab content. Canvas and tab-bar clearance live in the shell.
@@ -274,25 +288,19 @@ class CandyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(FriendRadii.card);
     final fill = tint == null
         ? FriendColors.surface
-        : Color.alphaBlend(tint!.withValues(alpha: 0.06), FriendColors.surface);
+        : Color.alphaBlend(tint!.withValues(alpha: 0.08), FriendColors.surface);
     final line = tint == null
         ? FriendColors.border
-        : Color.alphaBlend(tint!.withValues(alpha: 0.18), FriendColors.border);
-
-    return _Pressable(
+        : Color.alphaBlend(tint!.withValues(alpha: 0.28), FriendColors.border);
+    return FriendChunky(
       onTap: onTap,
-      child: Material(
-        color: fill,
-        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: line)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(padding: padding ?? const EdgeInsets.all(16), child: child),
-        ),
-      ),
+      color: fill,
+      border: line,
+      radius: FriendRadii.card,
+      padding: padding ?? const EdgeInsets.all(16),
+      child: child,
     );
   }
 }
@@ -314,14 +322,14 @@ class FriendListGroup extends StatelessWidget {
     for (var i = 0; i < children.length; i++) {
       rows.add(children[i]);
       if (i < children.length - 1) {
-        rows.add(Divider(height: 1, thickness: 1, indent: dividerIndent, color: FriendColors.divider));
+        rows.add(const Divider(height: 2, thickness: 2, color: FriendColors.border));
       }
     }
     return Material(
       color: FriendColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(FriendRadii.card),
-        side: const BorderSide(color: FriendColors.border),
+        side: const BorderSide(color: FriendColors.border, width: 2),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(mainAxisSize: MainAxisSize.min, children: rows),
@@ -376,15 +384,14 @@ class FriendMenuTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: const BoxConstraints(minHeight: 64),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               FriendIconTile(
                 icon: icon,
-                size: 34,
-                soft: true,
+                size: 42,
                 color: destructive
                     ? FriendColors.error
                     : color ?? FriendColors.vivid[icon.codePoint % FriendColors.vivid.length],
@@ -395,7 +402,7 @@ class FriendMenuTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(title, style: theme.textTheme.bodyMedium?.copyWith(color: fg, fontWeight: FontWeight.w500)),
+                    Text(title, style: theme.textTheme.titleMedium?.copyWith(color: fg)),
                     if (subtitle != null && subtitle!.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(subtitle!, style: theme.textTheme.bodySmall),
@@ -427,17 +434,17 @@ class FriendIconChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = Material(
-      color: filled ? FriendColors.selected : FriendColors.surface,
-      shape: CircleBorder(side: BorderSide(color: filled ? FriendColors.selected : FriendColors.border)),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onPressed,
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(icon, size: 20, color: filled ? Colors.white : FriendColors.textPrimary),
-        ),
+    final button = FriendChunky(
+      onTap: onPressed,
+      radius: 14,
+      lip: 3,
+      raised: true,
+      color: filled ? FriendColors.primary : FriendColors.surface,
+      border: filled ? null : FriendColors.border,
+      lipColor: filled ? FriendColors.primaryDeep : FriendColors.border,
+      child: SizedBox.square(
+        dimension: 42,
+        child: Icon(icon, size: 22, color: filled ? Colors.white : FriendColors.textPrimary),
       ),
     );
     if (tooltip == null || tooltip!.isEmpty) return button;
@@ -445,9 +452,8 @@ class FriendIconChip extends StatelessWidget {
   }
 }
 
-/// Primary call to action. Solid teal, 52 high, 12 radius. [secondary]
-/// gives the white outlined version. Presses scale down slightly and tick
-/// the haptic engine.
+/// Primary call to action: a solid key that sinks when pressed. [secondary]
+/// gives the white outlined version.
 class FriendGlowButton extends StatelessWidget {
   const FriendGlowButton({
     super.key,
@@ -473,10 +479,9 @@ class FriendGlowButton extends StatelessWidget {
     final fg = secondary ? FriendColors.textPrimary : FriendColors.onPrimary;
     final enabled = onPressed != null && !busy;
     final content = busy
-        ? SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2, color: secondary ? FriendColors.primary : Colors.white),
+        ? SizedBox.square(
+            dimension: 22,
+            child: CircularProgressIndicator(strokeWidth: 3, color: secondary ? FriendColors.primary : Colors.white),
           )
         : Row(
             mainAxisSize: MainAxisSize.min,
@@ -493,71 +498,21 @@ class FriendGlowButton extends StatelessWidget {
       onPressed?.call();
     }
 
-    final size = Size(expanded ? double.infinity : 0, 52);
-    final button = secondary
+    final size = Size(expanded ? double.infinity : 0, 54);
+    return secondary
         ? OutlinedButton(
             onPressed: enabled ? tap : null,
             style: OutlinedButton.styleFrom(minimumSize: size, foregroundColor: fg),
             child: content,
           )
-        : DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: enabled || busy ? FriendGradients.action : null,
-              color: enabled || busy ? null : FriendColors.recessed,
-              borderRadius: BorderRadius.circular(FriendRadii.medium),
-              boxShadow: enabled
-                  ? const [BoxShadow(color: Color(0x40F26A1B), blurRadius: 14, offset: Offset(0, 6))]
-                  : null,
+        : FilledButton(
+            onPressed: enabled ? tap : null,
+            style: FilledButton.styleFrom(
+              minimumSize: size,
+              disabledBackgroundColor: busy ? FriendColors.primary : FriendColors.recessed,
             ),
-            child: FilledButton(
-              onPressed: enabled ? tap : null,
-              style: FilledButton.styleFrom(
-                minimumSize: size,
-                backgroundColor: Colors.transparent,
-                disabledBackgroundColor: Colors.transparent,
-                shadowColor: Colors.transparent,
-                disabledForegroundColor: busy ? Colors.white : FriendColors.textMuted,
-              ),
-              child: content,
-            ),
+            child: content,
           );
-
-    return _Pressable(onTap: enabled ? tap : null, child: button);
-  }
-}
-
-/// Scales its child down a touch while pressed.
-class _Pressable extends StatefulWidget {
-  const _Pressable({required this.child, this.onTap});
-
-  final Widget child;
-  final VoidCallback? onTap;
-
-  @override
-  State<_Pressable> createState() => _PressableState();
-}
-
-class _PressableState extends State<_Pressable> {
-  bool _down = false;
-
-  void _set(bool v) {
-    if (widget.onTap == null || _down == v) return;
-    setState(() => _down = v);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Listener(
-      onPointerDown: (_) => _set(true),
-      onPointerUp: (_) => _set(false),
-      onPointerCancel: (_) => _set(false),
-      child: AnimatedScale(
-        scale: _down ? 0.985 : 1,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-        child: widget.child,
-      ),
-    );
   }
 }
 
@@ -574,12 +529,12 @@ class FriendAvatar extends StatelessWidget {
   final bool verified;
 
   static const _tones = [
-    (Color(0xFFFFEDD5), Color(0xFFC2410C)), // orange
-    (Color(0xFFD9F6F9), Color(0xFF0E7C8C)), // aqua
-    (Color(0xFFEDE7FC), Color(0xFF5B3FB8)), // lavender
-    (Color(0xFFDCFCE7), Color(0xFF15803D)), // green
-    (Color(0xFFFEF3C7), Color(0xFF92400E)), // sunny
-    (Color(0xFFFCE7F3), Color(0xFFBE185D)), // pink
+    (Color(0xFFE5EEFC), Color(0xFF0B3C8C)), // blue
+    (Color(0xFFDCF0F8), Color(0xFF0F6388)), // lake
+    (Color(0xFFECE7FB), Color(0xFF5339A8)), // jacaranda
+    (Color(0xFFDFF3E9), Color(0xFF14774F)), // garden
+    (Color(0xFFFFF3CF), Color(0xFF8A5A00)), // sun
+    (Color(0xFFFBE7DF), Color(0xFFA03C1C)), // brick
   ];
 
   @override
@@ -639,7 +594,7 @@ class _Initials extends StatelessWidget {
       child: Center(
         child: Text(
           text.characters.take(2).toString().toUpperCase(),
-          style: friendFont(fontSize: size * 0.36, fontWeight: FontWeight.w600, color: tone.$2, letterSpacing: -0.2),
+          style: friendFont(fontSize: size * 0.4, fontWeight: FontWeight.w900, color: tone.$2, letterSpacing: -0.2),
         ),
       ),
     );
@@ -690,7 +645,7 @@ class FriendFeatureTile extends StatelessWidget {
 /// A rounded square holding an icon in solid, cheerful colour. Light
 /// colours (yellow, amber) get a dark icon so it stays visible.
 class FriendIconTile extends StatelessWidget {
-  const FriendIconTile({super.key, required this.icon, this.color = FriendColors.orange, this.size = 40, this.soft = false});
+  const FriendIconTile({super.key, required this.icon, this.color = FriendColors.primary, this.size = 40, this.soft = false});
 
   final IconData icon;
   final Color color;
@@ -708,6 +663,7 @@ class FriendIconTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: soft ? Color.alphaBlend(color.withValues(alpha: 0.14), FriendColors.surface) : color,
         borderRadius: BorderRadius.circular(size * 0.3),
+        border: soft ? null : Border(bottom: BorderSide(color: Color.alphaBlend(const Color(0x38000000), color), width: size * 0.08)),
       ),
       child: Icon(
         icon,
@@ -736,29 +692,17 @@ class FriendGradientCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(FriendRadii.xl);
-    return _Pressable(
+    return FriendChunky(
       onTap: onTap,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: gradient,
-          borderRadius: radius,
-          boxShadow: const [BoxShadow(color: Color(0x261F2A37), blurRadius: 18, offset: Offset(0, 8))],
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: radius,
-            child: Padding(
-              padding: padding,
-              child: DefaultTextStyle.merge(
-                style: const TextStyle(color: Colors.white),
-                child: IconTheme.merge(data: const IconThemeData(color: Colors.white), child: child),
-              ),
-            ),
-          ),
-        ),
+      gradient: gradient,
+      border: null,
+      raised: true,
+      lip: 5,
+      radius: FriendRadii.xl,
+      padding: padding,
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Colors.white),
+        child: IconTheme.merge(data: const IconThemeData(color: Colors.white), child: child),
       ),
     );
   }
@@ -789,7 +733,7 @@ class FriendGlassBar extends StatelessWidget {
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: FriendColors.surface,
-        border: Border(top: BorderSide(color: FriendColors.border)),
+        border: Border(top: BorderSide(color: FriendColors.border, width: 2)),
       ),
       child: SafeArea(top: false, child: FriendContentWidth(child: child)),
     );
@@ -854,6 +798,10 @@ class FriendEmptyState extends StatelessWidget {
   final String? ctaLabel;
   final VoidCallback? onCta;
 
+  /// Offline and failed states get a concerned buddy; the rest a wave.
+  bool get _trouble =>
+      icon == Icons.cloud_off_outlined || icon == Icons.cloud_off_rounded || icon == Icons.videocam_off_outlined || icon == Icons.error_outline;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -865,14 +813,9 @@ class FriendEmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: const BoxDecoration(color: FriendColors.recessed, shape: BoxShape.circle),
-                child: Icon(icon, size: 26, color: FriendColors.textSecondary),
-              ),
+              AkililBuddy(size: 132, mood: _trouble ? BuddyMood.worried : BuddyMood.wave),
               const SizedBox(height: 16),
-              Text(title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+              Text(title, style: theme.textTheme.headlineMedium, textAlign: TextAlign.center),
               if (message != null) ...[
                 const SizedBox(height: 6),
                 Text(
@@ -905,16 +848,16 @@ class FriendStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg = Color.alphaBlend(FriendColors.ink.withValues(alpha: 0.2), color);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: Color.alphaBlend(color.withValues(alpha: 0.12), FriendColors.surface),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: friendFont(color: fg, fontSize: FriendTypeScale.caption, fontWeight: FontWeight.w600, height: 1.3),
+        style: friendFont(color: fg, fontSize: FriendTypeScale.caption, fontWeight: FontWeight.w800, height: 1.3),
       ),
     );
   }
@@ -923,16 +866,19 @@ class FriendStatusChip extends StatelessWidget {
 // ─── Tab bar ────────────────────────────────────────────────────────────────
 
 class FriendDockItem {
-  const FriendDockItem({required this.path, required this.icon, required this.selectedIcon, required this.label});
+  const FriendDockItem({required this.path, required this.icon, required this.selectedIcon, required this.label, this.badge = 0});
 
   final String path;
   final IconData icon;
   final IconData selectedIcon;
   final String label;
+
+  /// How many things wait there; 0 shows nothing.
+  final int badge;
 }
 
-/// Bottom tab bar, docked to the screen edge: white, one hairline on top,
-/// the selected tab shows its filled icon in teal and an ink label.
+/// Bottom tab bar: outlined icons, and the page you are on filled in blue on
+/// a tinted tile, with a little hop.
 class FriendFloatingDock extends StatelessWidget {
   const FriendFloatingDock({super.key, required this.items, required this.selectedIndex, required this.onSelected});
 
@@ -945,13 +891,13 @@ class FriendFloatingDock extends StatelessWidget {
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: FriendColors.surface,
-        border: Border(top: BorderSide(color: FriendColors.border)),
+        border: Border(top: BorderSide(color: FriendColors.border, width: 2)),
       ),
       child: SafeArea(
         top: false,
         child: FriendContentWidth(
           child: SizedBox(
-            height: 58,
+            height: 76,
             child: Row(
               children: [
                 for (var i = 0; i < items.length; i++)
@@ -987,41 +933,49 @@ class _DockButton extends StatelessWidget {
       selected: selected,
       button: true,
       label: item.label,
-      child: InkResponse(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        radius: 32,
-        highlightShape: BoxShape.circle,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              width: selected ? 52 : 36,
-              height: 30,
-              decoration: BoxDecoration(
-                color: selected ? FriendColors.primaryLight : Colors.transparent,
-                borderRadius: BorderRadius.circular(15),
-              ),
-              child: Icon(
-                selected ? item.selectedIcon : item.icon,
-                size: 22,
-                color: selected ? FriendColors.primary : FriendColors.textMuted,
-              ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              color: selected ? FriendColors.primaryLight : FriendColors.primaryLight.withValues(alpha: 0),
+              borderRadius: BorderRadius.circular(16),
             ),
-            const SizedBox(height: 3),
-            Text(
-              item.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: friendFont(
-                fontSize: FriendTypeScale.micro,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                height: 1.1,
-                color: selected ? FriendColors.primary : FriendColors.textMuted,
-              ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TweenAnimationBuilder<double>(
+                  key: ValueKey(selected),
+                  tween: Tween(begin: selected ? 0.7 : 1, end: 1),
+                  duration: friendReduceMotion(context) ? Duration.zero : const Duration(milliseconds: 450),
+                  curve: Curves.elasticOut,
+                  builder: (_, v, child) => Transform.scale(scale: v, child: child),
+                  child: Badge.count(
+                    count: item.badge,
+                    isLabelVisible: item.badge > 0,
+                    backgroundColor: FriendColors.error,
+                    child: Icon(selected ? item.selectedIcon : item.icon, size: 26, color: selected ? FriendColors.primary : FriendColors.textMuted),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: friendFont(
+                    fontSize: FriendTypeScale.micro,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    color: selected ? FriendColors.primaryDeep : FriendColors.textMuted,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

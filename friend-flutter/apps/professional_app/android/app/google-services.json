@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "474340842563",
+    "project_id": "akilil",
+    "storage_bucket": "akilil.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:474340842563:android:fcd0cccdeccdf5acac48f6",
+        "android_client_info": {
+          "package_name": "app.akilil.pro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCEz1IbiyT-MOZRJuH-KylC2luuokZVZFw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:474340842563:android:418ab2abbb5efddaac48f6",
+        "android_client_info": {
+          "package_name": "app.akilil.user"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCEz1IbiyT-MOZRJuH-KylC2luuokZVZFw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

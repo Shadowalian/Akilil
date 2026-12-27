@@ -122,6 +122,9 @@ class LiveStreamController extends Controller
             $this->cooking->requireLeadTime($startsAt);
         }
 
+        // One the host walked away from does not count: close it for them.
+        LiveStream::where('professional_user_id', $host->id)->where('status', 'live')->get()
+            ->filter->isForgotten()->each(fn ($s) => $this->feed->finish($s));
         $hasOpen = LiveStream::where('professional_user_id', $host->id)->where('status', 'live')->exists();
         abort_if($hasOpen, 422, 'You are already live. End that broadcast first.');
 
@@ -183,6 +186,7 @@ class LiveStreamController extends Controller
             ]);
             $this->feed->system($stream, 'started');
         }
+        $stream->update(['host_seen_at' => now()]);
 
         return response()->json([
             'session'      => $this->jitsi->sessionFor($request->user(), $stream->room_name, 'broadcast_host', true),
@@ -200,8 +204,7 @@ class LiveStreamController extends Controller
         abort_unless($user->id === $stream->professional_user_id || $isStaff, 403, 'Only the host can end the broadcast.');
 
         if ($stream->status === 'live') {
-            $stream->update(['status' => 'ended', 'ended_at' => now()]);
-            $this->feed->system($stream, 'ended');
+            $this->feed->finish($stream);
         } elseif ($stream->status === 'scheduled') {
             $stream->update(['status' => 'cancelled']);
         }

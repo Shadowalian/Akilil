@@ -7,64 +7,102 @@ import 'package:go_router/go_router.dart';
 
 import 'package:core/core.dart';
 
+import 'booking_request_card.dart';
+import 'booking_requests.dart';
+import 'session_labels.dart';
+
 final _sessionsProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
-  final res = await dio.get<Map<String, dynamic>>('/professional/appointments');
+  final res = await dio.get<Map<String, dynamic>>('/professional/appointments', queryParameters: {'per_page': 100});
   return ((res.data?['data'] as List?) ?? const [])
       .cast<Map<String, dynamic>>();
 });
 
-class SessionsScreen extends ConsumerWidget {
+class SessionsScreen extends ConsumerStatefulWidget {
   const SessionsScreen({super.key});
 
-  Future<void> _respond(
-    BuildContext context,
-    WidgetRef ref,
-    int id,
-    bool accept,
-  ) async {
-    try {
-      final dio = ref.read(dioProvider);
-      await dio.post('/appointments/$id/${accept ? 'accept' : 'decline'}');
-      ref.invalidate(_sessionsProvider);
-      if (!context.mounted) return;
-      if (accept) {
-        context.push('/sessions/$id/host');
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Request declined.'))),
-        );
-      }
-    } on DioException catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e.response?.data is Map
-                ? (e.response!.data['message'] ?? tr('Failed')).toString()
-                : tr('Failed'),
-          ),
-        ),
-      );
-    }
+  @override
+  ConsumerState<SessionsScreen> createState() => _SessionsScreenState();
+}
+
+class _SessionsScreenState extends ConsumerState<SessionsScreen> {
+  int _tab = 0;
+
+  void _toast(String message) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(_sessionsProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('Sessions')),
+  Future<void> _respond(Map<String, dynamic> appt, bool accept) async {
+    final id = appt['id'];
+    try {
+      await ref.read(dioProvider).post('/appointments/$id/${accept ? 'accept' : 'decline'}');
+      if (!mounted) return;
+      if (!accept) {
+        _toast(tr('Request declined.'));
+      } else if (appt['kind'] == 'listening_request') {
+        context.push('/sessions/$id/host');
+      } else {
+        _toast(trx('Accepted. The client has been told.', 'ተቀብለዋል። ለደንበኛው ተነግሯል።'));
+      }
+    } on DioException catch (e) {
+      _toast(apiErrorMessage(e.response?.data, tr('Failed')));
+    }
+    // Also after a failure: the client may have cancelled in the meantime.
+    if (!mounted) return;
+    ref.invalidate(_sessionsProvider);
+    ref.read(bookingRequestsProvider.notifier).load();
+  }
+
+  /// The only way out of a paid session: the client gets everything back.
+  Future<void> _cancel(Map<String, dynamic> appt) async {
+    final cents = (appt['price_cents'] as num?) ?? 0;
+    final money = formatMoney(cents, appt['currency'] as String?);
+    final name = (appt['client'] as Map?)?['name'] as String? ?? tr('Client');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(trx('Cancel this session?', 'ይህን ቆይታ ይሰርዙት?')),
+        content: Text(cents > 0
+            ? trx('$name paid $money. All of it goes back to their wallet, and you earn nothing from this session.',
+                '$name $money ከፍለዋል። ሙሉ ገንዘቡ ወደ ቦርሳቸው ይመለሳል፤ ከዚህ ቆይታም ምንም ገቢ አያገኙም።')
+            : trx('$name will be told that it is off.', 'መሰረዙ ለ$name ይነገራቸዋል።')),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => ref.invalidate(_sessionsProvider),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(trx('Keep', 'ይቆይ'))),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: FriendColors.error, minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(cents > 0 ? trx('Cancel and refund', 'ሰርዝና ገንዘቡን መልስ') : trx('Cancel session', 'ቆይታውን ሰርዝ')),
           ),
         ],
       ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await ref.read(dioProvider).put('/appointments/${appt['id']}/cancel');
+      _toast(cents > 0 ? trx('Cancelled. $money was refunded.', 'ተሰርዟል። $money ተመልሷል።') : trx('Session cancelled.', 'ቆይታው ተሰርዟል።'));
+    } on DioException catch (e) {
+      _toast(apiErrorMessage(e.response?.data, tr('Failed')));
+    }
+    if (mounted) ref.invalidate(_sessionsProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final async = ref.watch(_sessionsProvider);
+    refreshOnBookingRequests(ref, () => ref.invalidate(_sessionsProvider));
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: FriendLayout.horizontal,
+        title: Text(tr('Sessions')),
+        actions: [
+          FriendIconChip(icon: Icons.refresh_rounded, tooltip: tr('Refresh'), onPressed: () => ref.invalidate(_sessionsProvider)),
+          const SizedBox(width: FriendLayout.horizontal),
+        ],
+      ),
       body: async.when(
-        loading: () => const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+        loading: () => const FriendLoader(),
         error: (e, _) => FriendEmptyState(
           icon: Icons.cloud_off_outlined,
           title: tr("Couldn't load sessions."),
@@ -79,21 +117,11 @@ class SessionsScreen extends ConsumerWidget {
               message: tr('No sessions yet. When a client books you, it shows up here.'),
             );
           }
-          final now = DateTime.now();
-          bool isListening(Map a) => a['kind'] == 'listening_request' && a['status'] == 'pending';
-          final listening = list.where(isListening).toList();
-          // Keep confirmed / in-progress visible even if older than 2h, so
-          // Join never disappears mid-call.
-          final upcoming = list.where((a) {
-            if (isListening(a)) return false;
-            final status = a['status'] as String? ?? '';
-            if (status == 'cancelled' || status == 'completed') return false;
-            if (status == 'confirmed' || status == 'in_progress') return true;
-            final s = DateTime.tryParse(a['scheduled_at'] as String? ?? '');
-            return s != null && s.isAfter(now.subtract(const Duration(hours: 2)));
-          }).toList();
-          final past = list.where((a) => a['status'] == 'completed' || a['status'] == 'cancelled').toList();
-          final theme = Theme.of(context);
+          final requests = list.where(needsAnswer).toList()..sort((a, b) => '${a['scheduled_at']}'.compareTo('${b['scheduled_at']}'));
+          // Soonest first. The server sends the newest booking time first.
+          final upcoming = list.where((a) => isUpcomingSession(a)).toList()
+            ..sort((a, b) => '${a['scheduled_at']}'.compareTo('${b['scheduled_at']}'));
+          final past = list.where((a) => !needsAnswer(a) && !isUpcomingSession(a)).toList();
 
           return RefreshIndicator(
             color: FriendColors.primary,
@@ -104,57 +132,32 @@ class SessionsScreen extends ConsumerWidget {
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 8, FriendLayout.horizontal, 32),
                 children: [
-                  if (listening.isNotEmpty) ...[
-                    FriendSectionLabel(tr('Listening requests')),
-                    for (final a in listening)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: CandyCard(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(((a['client'] as Map?)?['name'] as String?) ?? tr('Client'), style: theme.textTheme.titleSmall),
-                              if ((a['client_note'] as String?)?.isNotEmpty == true) ...[
-                                const SizedBox(height: 4),
-                                Text(a['client_note'] as String, style: theme.textTheme.bodySmall),
-                              ],
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: FriendGlowButton(
-                                      label: tr('Decline'),
-                                      secondary: true,
-                                      expanded: true,
-                                      onPressed: () => _respond(context, ref, (a['id'] as num).toInt(), false),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: FriendGlowButton(
-                                      label: tr('Accept & join'),
-                                      expanded: true,
-                                      onPressed: () => _respond(context, ref, (a['id'] as num).toInt(), true),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                  if (requests.isNotEmpty) ...[
+                    FriendSectionLabel(trx('Waiting for your answer', 'ምላሽዎን የሚጠብቁ')),
+                    for (final a in requests) BookingRequestCard(key: ValueKey('request-${a['id']}'), appt: a, onAnswer: _respond),
                     const SizedBox(height: 16),
                   ],
-                  FriendSectionLabel(tr('Upcoming')),
-                  if (upcoming.isEmpty)
-                    CandyCard(child: Text(tr('Nothing scheduled.'), style: theme.textTheme.bodySmall))
+                  FriendSegmented(
+                    labels: ['${tr('Upcoming')} · ${upcoming.length}', tr('Past')],
+                    index: _tab,
+                    onChanged: (i) => setState(() => _tab = i),
+                  ),
+                  const SizedBox(height: 18),
+                  if (_tab == 0 && upcoming.isEmpty)
+                    FriendEmptyState(
+                      icon: Icons.event_available_outlined,
+                      title: tr('Nothing scheduled.'),
+                      message: tr('Bookings from clients will appear here.'),
+                    )
+                  else if (_tab == 1 && past.isEmpty)
+                    FriendEmptyState(icon: Icons.history_rounded, title: trx('No past sessions yet', 'እስካሁን ያለፈ ቆይታ የለም'))
                   else
-                    FriendListGroup(dividerIndent: 16, children: [for (final a in upcoming) _ApptTile(appt: a)]),
-                  if (past.isNotEmpty) ...[
-                    const SizedBox(height: FriendLayout.sectionGap),
-                    FriendSectionLabel(tr('Past')),
-                    FriendListGroup(dividerIndent: 16, children: [for (final a in past.take(20)) _ApptTile(appt: a, joinable: false)]),
-                  ],
+                    for (final (i, a) in (_tab == 0 ? upcoming : past.take(20)).indexed)
+                      Padding(
+                        key: ValueKey('$_tab-${a['id']}'),
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: FriendPopIn(index: i, child: _ApptTile(appt: a, joinable: _tab == 0, onCancel: () => _cancel(a))),
+                      ),
                 ],
               ),
             ),
@@ -166,102 +169,132 @@ class SessionsScreen extends ConsumerWidget {
 }
 
 class _ApptTile extends StatelessWidget {
-  const _ApptTile({required this.appt, this.joinable = true});
+  const _ApptTile({required this.appt, required this.onCancel, this.joinable = true});
   final Map<String, dynamic> appt;
   final bool joinable;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final startsAt = DateTime.parse(appt['scheduled_at'] as String);
+    final startsAt = sessionStart(appt);
     final guest = (appt['client'] as Map<String, dynamic>?) ?? const {};
     final name = guest['name'] as String? ?? tr('Guest');
-    final status = appt['status'] as String? ?? 'pending';
-    final kind = appt['kind'] as String? ?? 'scheduled';
-    final waiting = kind == 'listening_request' && status == 'pending';
-    // The server decides: the room opens 15 minutes before and locks
-    // 15 minutes after the scheduled end.
-    final duration = (appt['duration_minutes'] as num?)?.toInt() ?? 50;
-    final joinState = appt['join_state'] as String? ??
-        (DateTime.now().isAfter(startsAt.add(Duration(minutes: duration + 15)))
-            ? 'ended'
-            : DateTime.now().isBefore(startsAt.subtract(const Duration(minutes: 15)))
-                ? 'early'
-                : 'open');
-    final inWindow = joinState == 'open';
-    final canJoin = joinable && !waiting && inWindow;
-    final format = appt['care_format'] as String? ?? 'individual';
-    final details = [
-      trDate('EEE d MMM · h:mm a', startsAt.toLocal()),
-      if (kind == 'listening_request') tr('Walk-in'),
-      if (format == 'individual') tr('Individual'),
-      if (format == 'couples') tr('Couples'),
-      if (format == 'family') tr('Family'),
-      if (format == 'child' || format == 'teen')
-        trx('For ${(appt['dependent'] as Map?)?['name'] ?? 'a child'}', 'ለ${(appt['dependent'] as Map?)?['name'] ?? 'ልጅ'}'),
-      if (appt['recipe'] is Map) '${(appt['recipe'] as Map)['title']}',
-      switch (appt['session_type']) {
-        'chat' => tr('Chat'),
-        'audio' || 'voice' => tr('Voice'),
-        _ => tr('Video'),
-      },
-    ].join(' · ');
+    final minutes = (appt['duration_minutes'] as num?)?.toInt() ?? 50;
+    final canJoin = joinable && sessionJoinState(appt) == 'open';
+    final details = [sessionFormat(appt), sessionMedium(appt), trx('$minutes min', '$minutes ደቂቃ')].join(' · ');
     final note = (appt['client_note'] as String?)?.trim();
-    final (label, color) = switch (status) {
-      'confirmed' || 'pending' when joinState == 'ended' => (tr('Ended'), FriendColors.textSecondary),
-      'confirmed' when !inWindow => (tr('Upcoming'), FriendColors.success),
-      'confirmed' => (tr('Confirmed'), FriendColors.success),
-      'pending' => (tr('Pending'), FriendColors.warning),
-      'in_progress' => (tr('In progress'), FriendColors.live),
-      'cancelled' => (tr('Cancelled'), FriendColors.error),
-      'completed' => (tr('Completed'), FriendColors.textSecondary),
-      'no_show' => (tr('No-show'), FriendColors.error),
-      _ => (status, FriendColors.textSecondary),
-    };
+    final (label, color) = sessionStatus(appt);
 
     final client = appt['client'] as Map<String, dynamic>?;
-    return InkWell(
+    void openClient() => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => ClientDetailScreen(user: client!, sessionCount: 0),
+        ));
+    return FriendChunky(
       // Before it can start, a tap opens what you know about this client.
       onTap: canJoin
           ? () => context.push('/sessions/${appt['id']}/host')
           : client == null
               ? null
-              : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => ClientDetailScreen(user: client, sessionCount: 0),
-                  )),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, style: theme.textTheme.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 2),
-                  Text(details, style: theme.textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  if (note != null && note.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      '“$note”',
-                      style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.textPrimary, fontStyle: FontStyle.italic),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+              : openClient,
+      color: canJoin ? Color.alphaBlend(FriendColors.aqua.withValues(alpha: 0.08), FriendColors.surface) : FriendColors.surface,
+      border: canJoin ? FriendColors.aqua : FriendColors.border,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (startsAt != null) _DateTile(date: startsAt, muted: !joinable),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: theme.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    if (startsAt != null)
+                      Text(
+                        joinable ? sessionWhen(startsAt) : trDate('EEE d MMM, h:mm a', startsAt),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: joinable ? FriendColors.primary : FriendColors.textPrimary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    Text(details, style: theme.textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    if (!canJoin) ...[const SizedBox(height: 8), FriendStatusChip(label: label, color: color)],
                   ],
-                ],
+                ),
+              ),
+            ],
+          ),
+          if (note != null && note.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: FriendColors.recessed, borderRadius: BorderRadius.circular(14)),
+              child: Text('“$note”', style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.textPrimary), maxLines: 3, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+          if (canJoin) ...[
+            const SizedBox(height: 14),
+            FriendGlowButton(
+              label: tr('Join'),
+              icon: Icons.videocam_rounded,
+              onPressed: () => context.push('/sessions/${appt['id']}/host'),
+            ),
+          ],
+          if (joinable && appt['status'] == 'confirmed')
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                style: TextButton.styleFrom(foregroundColor: FriendColors.error),
+                onPressed: onCancel,
+                child: Text(((appt['price_cents'] as num?) ?? 0) > 0 ? trx('Cancel and refund', 'ሰርዝና ገንዘቡን መልስ') : tr('Cancel')),
               ),
             ),
-            const SizedBox(width: 12),
-            if (canJoin)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14)),
-                onPressed: () => context.push('/sessions/${appt['id']}/host'),
-                icon: const Icon(Icons.videocam_rounded, size: 18),
-                label: Text(tr('Join')),
-              )
-            else
-              FriendStatusChip(label: label, color: color),
+        ],
+      ),
+    );
+  }
+}
+
+/// A little tear-off calendar page.
+class _DateTile extends StatelessWidget {
+  const _DateTile({required this.date, required this.muted});
+
+  final DateTime date;
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final color = muted ? FriendColors.textMuted : FriendColors.aqua;
+    return ExcludeSemantics(
+      child: Container(
+        width: 58,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: FriendColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: color, width: 2),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              color: color,
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                trDate('MMM', date),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+                softWrap: false,
+                style: theme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w900),
+              ),
+            ),
+            Text('${date.day}', style: theme.headlineMedium?.copyWith(height: 1.35)),
           ],
         ),
       ),

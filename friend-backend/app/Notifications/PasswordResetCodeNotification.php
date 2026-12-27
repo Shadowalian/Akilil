@@ -2,16 +2,15 @@
 
 namespace App\Notifications;
 
-use Illuminate\Bus\Queueable;
+use App\Services\PasswordResets;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
+use App\Notifications\Messages\AkililMail;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
-/** A short code the person types into the app to choose a new password. */
-class PasswordResetCodeNotification extends Notification
+/** A button that finishes the reset on the web, and a short code to type into the app. */
+class PasswordResetCodeNotification extends AkililNotification implements ShouldBeEncrypted
 {
-    use Queueable;
-
-    public function __construct(public string $code) {}
+    public function __construct(public string $code, public string $url) {}
 
     public function via($notifiable): array
     {
@@ -20,10 +19,14 @@ class PasswordResetCodeNotification extends Notification
 
     public function toMail($notifiable): MailMessage
     {
-        return (new MailMessage)
-            ->subject('Your Akilil password reset code')
-            ->line('Enter this code in the Akilil app to choose a new password:')
-            ->line($this->code)
-            ->line('It expires in 15 minutes. If you did not ask for this, you can ignore this email — your password has not changed.');
+        return (new AkililMail($notifiable))
+            ->subject(__('Reset your Akilil password'))
+            ->title(__("Let's get you back in"))
+            ->scene('dusk')
+            ->line(__('Tap the button to choose a new password. It takes less than a minute.'))
+            ->action(__('Choose a new password'), $this->url)
+            ->code(__('Or type this code in the app'), $this->code)
+            ->note(__('The button and the code work once, for :minutes minutes.', ['minutes' => PasswordResets::TTL_MINUTES]))
+            ->aside(__("Didn't ask for this?"), __('You can ignore this email. Your password has not changed.'));
     }
 }

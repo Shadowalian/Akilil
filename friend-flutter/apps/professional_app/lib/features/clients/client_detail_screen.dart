@@ -11,12 +11,14 @@ import '../shell/pro_stitch_chrome.dart';
 
 /// The client's safety plan (empty lists when they have not written one).
 final _safetyPlanProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, int>((ref, userId) async {
+  ref.keepFresh();
   final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/professional/clients/$userId/safety-plan');
   return res.data ?? const {};
 });
 
 final _clientDossierProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, int>((ref, clientUserId) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   final apptsRes = await dio.get<Map<String, dynamic>>(
     '/professional/appointments',
@@ -135,7 +137,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
           ProStitchDossierHeader(onBack: () => Navigator.of(context).maybePop(), avatarInitial: pro?.name),
           Expanded(
             child: dossier.when(
-              loading: () => const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+              loading: () => const FriendLoader(),
               error: (_, __) => FriendEmptyState(
                 icon: Icons.cloud_off_outlined,
                 title: tr("Couldn't load this record."),
@@ -145,7 +147,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
               data: (data) {
                 final appts = (data['appointments'] as List).cast<Map<String, dynamic>>();
                 final notesMap = data['notes'] as Map<int, List<Map<String, dynamic>>>;
-                final latestNote = _latestNote(appts, notesMap);
+                final plan = _latestPlan(appts, notesMap);
                 final bookingNotes = appts.where((a) => (a['client_note'] as String?)?.trim().isNotEmpty == true).toList();
                 final first = appts.isNotEmpty ? DateTime.tryParse(appts.last['scheduled_at'] as String? ?? '')?.toLocal() : null;
                 final completed = appts.where((a) => a['status'] == 'completed').length;
@@ -214,7 +216,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                       ),
                       const SizedBox(height: FriendLayout.sectionGap),
                       FriendSectionLabel(tr('Action items')),
-                      _ActionItems(actionItems: latestNote?['action_items']),
+                      _ActionItems(actionItems: plan),
                       const SizedBox(height: FriendLayout.sectionGap),
                       FriendSectionLabel(tr('Their safety plan')),
                       _SafetyPlanCard(plan: ref.watch(_safetyPlanProvider(clientId)).valueOrNull),
@@ -289,12 +291,17 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
     ].join(' · ');
   }
 
-  Map<String, dynamic>? _latestNote(List<Map<String, dynamic>> appts, Map<int, List<Map<String, dynamic>>> notesMap) {
+  /// The plan from the last session with notes: the items of all its notes.
+  List<String> _latestPlan(List<Map<String, dynamic>> appts, Map<int, List<Map<String, dynamic>>> notesMap) {
     for (final a in appts) {
-      final notes = notesMap[(a['id'] as num?)?.toInt()];
-      if (notes != null && notes.isNotEmpty) return notes.first;
+      final notes = notesMap[(a['id'] as num?)?.toInt()] ?? const [];
+      if (notes.isEmpty) continue;
+      return {
+        for (final n in notes.reversed)
+          for (final item in (n['action_items'] as List? ?? const [])) '$item'.trim(),
+      }.where((item) => item.isNotEmpty).toList();
     }
-    return null;
+    return const [];
   }
 }
 
@@ -339,10 +346,10 @@ class _NoteRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final when = DateTime.tryParse(appointment['scheduled_at'] as String? ?? '')?.toLocal();
-    final note = notes.isNotEmpty ? notes.first : null;
-    final text = (note?['notes'] as String?)?.trim();
-    final plan = _actionText(note?['action_items']);
-    final hasNote = text != null && text.isNotEmpty;
+    // Every note of this session, in the order they were written.
+    final all = notes.reversed.where((n) => '${n['notes'] ?? ''}'.trim().isNotEmpty).toList();
+    final hasNote = all.isNotEmpty;
+    final text = hasNote ? '${all.last['notes']}'.trim() : '';
     final status = appointment['status'] as String?;
     final duration = appointment['duration_minutes'] ?? 50;
 
@@ -368,21 +375,33 @@ class _NoteRow extends StatelessWidget {
             if (!hasNote)
               Text(tr('No note written for this session.'), style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.textMuted))
             else ...[
-              Text(
-                text,
-                maxLines: expanded ? null : 2,
-                overflow: expanded ? null : TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.textPrimary),
-              ),
-              if (expanded && plan != null) ...[
-                const SizedBox(height: 10),
-                Text(tr('Plan'), style: theme.textTheme.labelMedium),
-                const SizedBox(height: 2),
-                Text(plan, style: theme.textTheme.bodySmall),
-              ],
+              if (!expanded)
+                Text(
+                  text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.textPrimary),
+                )
+              else
+                for (final (i, n) in all.indexed) ...[
+                  if (i > 0) const Divider(height: 22),
+                  if (all.length > 1)
+                    if (DateTime.tryParse('${n['created_at']}') case final at?)
+                      Text(trDate('EEE d MMM, h:mm a', at), style: theme.textTheme.labelMedium?.copyWith(color: FriendColors.textMuted)),
+                  Text('${n['notes']}'.trim(), style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.textPrimary)),
+                  if (_actionText(n['action_items']) case final plan?) ...[
+                    const SizedBox(height: 6),
+                    Text(tr('Plan'), style: theme.textTheme.labelMedium),
+                    Text(plan, style: theme.textTheme.bodySmall),
+                  ],
+                ],
               const SizedBox(height: 6),
               Text(
-                expanded ? tr('Show less') : tr('Show full note'),
+                expanded
+                    ? tr('Show less')
+                    : all.length > 1
+                    ? trx('Show all ${all.length} notes', 'ሁሉንም ${all.length} ማስታወሻዎች አሳይ')
+                    : tr('Show full note'),
                 style: theme.textTheme.labelMedium?.copyWith(color: FriendColors.primary, fontWeight: FontWeight.w600),
               ),
             ],

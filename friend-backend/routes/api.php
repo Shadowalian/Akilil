@@ -116,6 +116,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     /* Professional onboarding */
     Route::prefix('professionals/onboarding')->name('professionals.onboarding.')->group(function () {
         Route::get('status',                  [OnboardingController::class, 'status'])->name('status');
+        Route::post('submit',                 [OnboardingController::class, 'submit'])->middleware('throttle:10,1')->name('submit');
         Route::post('documents',              [OnboardingController::class, 'upload'])->name('documents.upload');
         Route::delete('documents/{id}',       [OnboardingController::class, 'destroy'])->name('documents.destroy');
     });
@@ -129,6 +130,8 @@ Route::middleware(['auth:sanctum'])->group(function () {
     /* Professional availability management */
     Route::prefix('professional/availability')->name('professional.availability.')->group(function () {
         Route::get('/',                           [AvailabilityController::class, 'index'])->name('index');
+        Route::get('schedule',                    [AvailabilityController::class, 'schedule'])->name('schedule.show');
+        Route::put('schedule',                    [AvailabilityController::class, 'saveSchedule'])->name('schedule.update');
         Route::get('blocks',                      [AvailabilityController::class, 'indexBlocks'])->name('blocks.index');
         Route::post('rules',                      [AvailabilityController::class, 'storeRule'])->name('rules.store');
         Route::put('rules/{id}',                  [AvailabilityController::class, 'updateRule'])->name('rules.update');
@@ -142,7 +145,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('professional/clients',           [ClientController::class, 'index'])->name('professional.clients.index');
     Route::get('professional/earnings/summary',  [EarningsController::class, 'summary'])->name('professional.earnings.summary');
     Route::get('professional/payouts',           [PayoutController::class, 'index'])->name('professional.payouts.index');
-    Route::post('professional/payouts',          [PayoutController::class, 'store'])->name('professional.payouts.store');
+    Route::post('professional/payouts',          [PayoutController::class, 'store'])
+        ->middleware('throttle:10,1')->name('professional.payouts.store');
+    Route::get('professional/payout-account',    [PayoutController::class, 'account'])->name('professional.payout-account.show');
+    Route::put('professional/payout-account',    [PayoutController::class, 'saveAccount'])
+        ->middleware('throttle:6,1')->name('professional.payout-account.update');
 
     /* Appointments */
     Route::get('appointments',                  [AppointmentController::class, 'index'])->name('appointments.index');
@@ -152,8 +159,8 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('appointments/{id}',             [AppointmentController::class, 'show'])->name('appointments.show');
     Route::put('appointments/{id}/reschedule',  [AppointmentController::class, 'reschedule'])->name('appointments.reschedule');
     Route::put('appointments/{id}/cancel',      [AppointmentController::class, 'cancel'])->name('appointments.cancel');
-    Route::post('appointments/{id}/accept',     [ListeningRequestController::class, 'accept'])->name('appointments.accept');
-    Route::post('appointments/{id}/decline',    [ListeningRequestController::class, 'decline'])->name('appointments.decline');
+    Route::post('appointments/{id}/accept',     [AppointmentController::class, 'accept'])->name('appointments.accept');
+    Route::post('appointments/{id}/decline',    [AppointmentController::class, 'decline'])->name('appointments.decline');
 
     Route::post('appointments/{id}/ingredients/confirm', [AppointmentController::class, 'confirmIngredients'])->name('appointments.ingredients.confirm');
 
@@ -222,6 +229,10 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('therapy-groups/{id}/leave',    [TherapyGroupMemberController::class, 'leave'])->name('therapy-groups.leave');
     Route::get('therapy-groups/{id}/meetings',  [TherapyGroupMeetingController::class, 'index'])->name('therapy-groups.meetings.index');
     Route::post('therapy-groups/{id}/meetings', [TherapyGroupMeetingController::class, 'store'])->name('therapy-groups.meetings.store');
+    Route::get('therapy-groups/{id}/members',             [TherapyGroupMemberController::class, 'index'])->name('therapy-groups.members.index');
+    Route::post('therapy-groups/{id}/members',            [TherapyGroupMemberController::class, 'invite'])->middleware('throttle:30,1')->name('therapy-groups.members.invite');
+    Route::delete('therapy-groups/{id}/members/{userId}', [TherapyGroupMemberController::class, 'remove'])->name('therapy-groups.members.remove');
+    Route::get('therapy-group-meetings/{id}',             [TherapyGroupMeetingController::class, 'show'])->name('therapy-group-meetings.show');
     Route::post('therapy-group-meetings/{id}/start', [TherapyGroupMeetingController::class, 'start'])->name('therapy-group-meetings.start');
     Route::post('therapy-group-meetings/{id}/join',  [TherapyGroupMeetingController::class, 'join'])->name('therapy-group-meetings.join');
     Route::post('therapy-group-meetings/{id}/reserve',     [TherapyGroupMeetingController::class, 'reserve'])->name('therapy-group-meetings.reserve');
@@ -261,7 +272,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get ('notifications',                  [NotificationController::class, 'index'])->name('notifications.index');
     Route::get ('notifications/unread-count',     [NotificationController::class, 'unreadCount'])->name('notifications.unread-count');
     Route::post('notifications/read-all',         [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
-    Route::post('notifications/{id}/read',        [NotificationController::class, 'markRead'])->name('notifications.read');
+    Route::post('notifications/{id}/read',        [NotificationController::class, 'markRead'])->where('id', '[0-9a-fA-F-]+')->name('notifications.read');
 
     /* Devices — push tokens */
     Route::post('device-tokens',                 [DeviceController::class, 'store'])->name('devices.store');
@@ -304,11 +315,23 @@ Route::post('webhooks/jitsi', [JitsiWebhookController::class, 'handle'])
     ->name('webhooks.jitsi');
 Route::post('webhooks/stripe', [\App\Http\Controllers\Api\Webhook\StripeWebhookController::class, 'handle'])
     ->name('webhooks.stripe');
+Route::post('webhooks/chapa', [\App\Http\Controllers\Api\Webhook\ChapaWebhookController::class, 'handle'])
+    ->middleware('throttle:120,1')->name('webhooks.chapa');
+
+/* ---- Payment pages opened in the app's browser view ----
+   Under /api because that is what nginx hands to Laravel. */
+Route::prefix('payments')->middleware('throttle:60,1')->group(function () {
+    Route::get('return',               [\App\Http\Controllers\Api\PaymentPageController::class, 'done'])->name('payments.return');
+    Route::get('simulate/{reference}',  [\App\Http\Controllers\Api\PaymentPageController::class, 'show'])->name('payments.simulate');
+    Route::post('simulate/{reference}', [\App\Http\Controllers\Api\PaymentPageController::class, 'submit'])->name('payments.simulate.submit');
+});
 
 /* ---- Authenticated wallet endpoints (Task 8) ---- */
 Route::middleware(['auth:sanctum'])->prefix('wallet')->group(function () {
     Route::post('topup',              [\App\Http\Controllers\Api\WalletController::class, 'topup'])->name('wallet.topup');
-    // Dev-only confirmation endpoint used by FakeGateway:
+    Route::post('topup/{reference}/verify',  [\App\Http\Controllers\Api\WalletController::class, 'verify'])
+        ->middleware('throttle:60,1')->name('wallet.topup.verify');
+    // Developer machines only: complete a simulated payment without the page.
     Route::post('topup/{reference}/confirm', [\App\Http\Controllers\Api\WalletController::class, 'fakeConfirm'])
         ->name('wallet.topup.confirm');
 });

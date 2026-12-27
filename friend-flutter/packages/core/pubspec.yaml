@@ -29,7 +29,12 @@ dependencies:
   # ---- Video session room (Jitsi via WebView) -------------------------
   flutter_inappwebview: ^6.1.5
   web: ^1.1.1
+  permission_handler: ^11.3.1
   url_launcher: ^6.3.1
+
+  # ---- Session reminders shown by the phone itself ---------------------
+  flutter_local_notifications: ^19.5.0
+  timezone: ^0.10.0
 
   # ---- Models / serialization -----------------------------------------
   freezed_annotation: ^2.4.4
@@ -44,6 +49,8 @@ dependencies:
   equatable: ^2.0.5
   intl: ^0.20.0
   uuid: ^4.5.0
+  firebase_core: ^5.1.0
+  firebase_messaging: ^17.0.1
 
 dev_dependencies:
   flutter_test:
@@ -58,3 +65,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # The call engine, exactly as our meeting server serves it (?v=akilil4).
+    # Packed so joining does not download 4.7 MB; see call_engine_cache.dart.
+    - assets/meet/
+    # The lakeside scene, rendered by tools/art3d; see ui/quiet_city.dart.
+    - assets/scene/

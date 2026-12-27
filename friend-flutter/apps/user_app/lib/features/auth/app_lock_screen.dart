@@ -105,12 +105,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
 
     return Scaffold(
       backgroundColor: FriendColors.background,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
+      body: FriendSceneLock(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -128,7 +123,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(color: FriendColors.textSecondary),
                   ),
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 24),
                   if (!showPassword) ...[
                     Center(
                       child: ScaleTransition(
@@ -146,9 +141,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                                 width: 88,
                                 height: 88,
                                 child: _busy
-                                    ? const Center(
-                                        child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
-                                      )
+                                    ? const FriendLoader()
                                     : const Icon(Icons.fingerprint_rounded, size: 44, color: FriendColors.primary),
                               ),
                             ),
@@ -203,7 +196,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                       ),
                     ],
                   ],
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 24),
                   TextButton(
                     style: TextButton.styleFrom(foregroundColor: FriendColors.textSecondary),
                     onPressed: () async {
@@ -216,9 +209,6 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
       ),
     );
   }

@@ -51,6 +51,11 @@ class LiveInteractionController extends Controller
             $viewer?->update(['last_seen_at' => now()]);
         }
 
+        // The host's own app asking is how we know they are still there.
+        if ($isHost && $stream->isLive() && ! $stream->host_seen_at?->gt(now()->subMinute())) {
+            $stream->update(['host_seen_at' => now()]);
+        }
+
         $q = LiveStreamEvent::with('user')
             ->where('live_stream_id', $stream->id)
             ->whereNull('removed_at');

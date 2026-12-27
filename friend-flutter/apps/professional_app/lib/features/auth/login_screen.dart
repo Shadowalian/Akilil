@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_lock_controller.dart';
 import 'auth_controller.dart';
-import 'brand_stub.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -94,7 +93,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             e.type == DioExceptionType.sendTimeout ||
             e.type == DioExceptionType.connectionError) {
           _error =
-              "Can't reach Akilil servers. Check your internet and try again.";
+              tr("Can't reach Akilil servers. Check your internet and try again.");
         } else if (e.response?.statusCode == 429) {
           _error = tr('Too many login attempts. Wait a minute and try again.');
         } else if (e.response?.data is Map) {
@@ -128,23 +127,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Scaffold(
       backgroundColor: FriendColors.background,
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 12, FriendLayout.horizontal, 0),
-              child: Row(
-                children: [
-                  proBrandMark(size: 26),
-                  const SizedBox(width: 8),
-                  const ProWordmark(),
-                  const Spacer(),
-                  const ProLanguageSwitch(),
-                ],
-              ),
+            const FriendSceneHeader(
+              bar: Row(children: [ProWordmark(onSky: true), Spacer(), ProLanguageSwitch()]),
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
+                padding: const EdgeInsets.fromLTRB(24, 18, 24, 20),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 420),
@@ -154,13 +145,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Semantics(header: true, child: Text(tr('Welcome back'), style: theme.textTheme.headlineLarge)),
-                            const SizedBox(height: 8),
-                            Text(
-                              tr('Sign in to your Akilil Pro workspace'),
-                              style: theme.textTheme.bodyMedium?.copyWith(color: FriendColors.textSecondary),
+                            BuddySays(
+                              size: 92,
+                              mood: _error == null ? BuddyMood.wave : BuddyMood.worried,
+                              title: tr('Welcome back'),
+                              text: tr('Sign in to your Akilil Pro workspace'),
                             ),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 20),
                             label(tr('Email')),
                             TextFormField(
                               controller: _emailCtrl,

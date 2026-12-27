@@ -107,13 +107,22 @@ class Appointment extends Model
         ];
     }
 
+    /**
+     * Nothing was paid, so the professional has the say: the booking is only
+     * a request until they accept. A paid booking is confirmed on payment.
+     */
+    public function awaitsProfessional(): bool
+    {
+        return $this->status === 'pending' && (int) $this->price_cents === 0;
+    }
+
     /** "open", "early" (not yet), "ended" (locked) or "closed" (cancelled/completed/waiting). */
     public function joinState(): string
     {
         if (! in_array($this->status, ['pending', 'confirmed', 'in_progress'], true)) {
             return 'closed';
         }
-        if (($this->kind ?? 'scheduled') === 'listening_request' && $this->status === 'pending') {
+        if ($this->awaitsProfessional()) {
             return 'closed';
         }
         $window = $this->joinWindow();

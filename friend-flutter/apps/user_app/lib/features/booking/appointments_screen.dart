@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:core/core.dart';
+import '../messaging/conversations_screen.dart';
 import 'join_state.dart';
 
 final _appointmentsProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   final res = await dio.get<Map<String, dynamic>>('/appointments');
   return ((res.data?['data'] as List?) ?? const [])
@@ -52,7 +54,7 @@ class AppointmentsScreen extends ConsumerWidget {
         loading: () => scroll(const [
           Padding(
             padding: EdgeInsets.only(top: 80),
-            child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+            child: FriendLoader(),
           ),
         ]),
         error: (e, _) => scroll([
@@ -72,7 +74,7 @@ class AppointmentsScreen extends ConsumerWidget {
                 title: tr('No sessions yet'),
                 message: tr('Discover someone who feels right.'),
                 ctaLabel: tr('Find someone'),
-                onCta: () => context.push('/'),
+                onCta: () => context.go('/'),
               ),
             ]);
           }
@@ -84,8 +86,9 @@ class AppointmentsScreen extends ConsumerWidget {
           bool isUpcoming(Map<String, dynamic> a) {
             final state = joinStateOf(a);
             if (state == JoinState.open || state == JoinState.early) return true;
-            // A walk-in still waiting for the listener to accept.
-            return a['kind'] == 'listening_request' && a['status'] == 'pending' && whenOf(a).isAfter(now.subtract(const Duration(hours: 1)));
+            // Still waiting for the professional's answer. A walk-in is dated the minute it was sent.
+            final grace = Duration(hours: a['kind'] == 'listening_request' ? 1 : 0);
+            return awaitsProfessional(a) && whenOf(a).isAfter(now.subtract(grace));
           }
 
           final upcoming = list.where(isUpcoming).toList()..sort((a, b) => whenOf(a).compareTo(whenOf(b)));
@@ -108,7 +111,7 @@ class AppointmentsScreen extends ConsumerWidget {
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
-                          TextButton(onPressed: () => context.push('/'), child: Text(tr('Find someone'))),
+                          TextButton(onPressed: () => context.go('/'), child: Text(tr('Find someone'))),
                         ],
                       ),
                     )
@@ -148,7 +151,9 @@ class _UpcomingCard extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(tr('Cancel this session?')),
-        content: Text(tr('Refund policy may apply.')),
+        content: Text(((appt['price_cents'] as num?) ?? 0) > 0
+            ? tr('Refund policy may apply.')
+            : trx('This session is free, so there is nothing to pay.', 'ይህ ቆይታ ነጻ ስለሆነ የሚከፈል ነገር የለም።')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('Keep'))),
           FilledButton(
@@ -180,7 +185,8 @@ class _UpcomingCard extends ConsumerWidget {
     final pro = appt['professional'] as Map<String, dynamic>?;
     final proName = '${pro?['name'] ?? tr('Listener')}';
     final duration = (appt['duration_minutes'] as num?)?.toInt() ?? 45;
-    final waitingAccept = appt['kind'] == 'listening_request' && status == 'pending';
+    final proUserId = (appt['professional_user_id'] as num?)?.toInt();
+    final waitingAccept = awaitsProfessional(appt);
     final canJoin = _canJoin(appt);
     final end = scheduledAt.add(Duration(minutes: duration));
     final id = appt['id'];
@@ -236,7 +242,7 @@ class _UpcomingCard extends ConsumerWidget {
               Expanded(
                 child: Text(
                   waitingAccept
-                      ? tr('Waiting for the listener to accept.')
+                      ? trx('Waiting for $proName to accept. We will tell you.', '$proName እስኪቀበሉ በመጠበቅ ላይ። እናሳውቅዎታለን።')
                       : canJoin
                           ? tr('You can join now.')
                           : trx('Opens at ${trDate('h:mm a', joinOpensAt(appt) ?? scheduledAt)}, 15 min before',
@@ -244,6 +250,12 @@ class _UpcomingCard extends ConsumerWidget {
                   style: theme.textTheme.labelSmall,
                 ),
               ),
+              if (proUserId != null)
+                IconButton(
+                  tooltip: trx('Message $proName', 'ለ$proName ይጻፉ'),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, color: FriendColors.primary),
+                  onPressed: () => openConversationWith(context, ref, proUserId),
+                ),
               if (status == 'pending' || status == 'confirmed')
                 TextButton(
                   style: TextButton.styleFrom(foregroundColor: FriendColors.error),
@@ -258,7 +270,7 @@ class _UpcomingCard extends ConsumerWidget {
   }
 }
 
-/// Day-of-month badge on session cards.
+/// Day-of-month badge on session cards, in the light of the session's hour.
 class _DateBadge extends StatelessWidget {
   const _DateBadge({required this.date});
 
@@ -270,31 +282,32 @@ class _DateBadge extends StatelessWidget {
     return Container(
       width: 48,
       padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(color: FriendColors.recessed, borderRadius: BorderRadius.circular(FriendRadii.medium)),
+      decoration: BoxDecoration(gradient: SkyLight.of(date.toLocal()).card, borderRadius: BorderRadius.circular(FriendRadii.medium)),
       child: Column(
         children: [
-          Text(trDate('MMM', date), style: theme.textTheme.labelSmall),
-          Text('${date.toLocal().day}', style: theme.textTheme.titleLarge?.copyWith(height: 1.1, fontFeatures: friendTabular)),
-          Text(trDate('EEE', date), style: theme.textTheme.labelSmall),
+          Text(trDate('MMM', date), style: theme.textTheme.labelSmall?.copyWith(color: Colors.white)),
+          Text('${date.toLocal().day}', style: theme.textTheme.titleLarge?.copyWith(height: 1.1, color: Colors.white, fontFeatures: friendTabular)),
+          Text(trDate('EEE', date), style: theme.textTheme.labelSmall?.copyWith(color: Colors.white)),
         ],
       ),
     );
   }
 }
 
-class _PastRow extends StatelessWidget {
+class _PastRow extends ConsumerWidget {
   const _PastRow({required this.appt});
 
   final Map<String, dynamic> appt;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheduledAt = DateTime.parse(appt['scheduled_at'] as String).toLocal();
     final status = appt['status'] as String? ?? 'completed';
     final pro = appt['professional'] as Map<String, dynamic>?;
     final proName = '${pro?['name'] ?? tr('Listener')}';
     final proProfileId = pro?['profile_id'] ?? pro?['professional_profile_id'];
+    final proUserId = (appt['professional_user_id'] as num?)?.toInt();
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
@@ -309,7 +322,12 @@ class _PastRow extends StatelessWidget {
                 Text(
                   [
                     trDate('EEE d MMM · h:mm a', scheduledAt),
-                    if (status == 'cancelled') tr('Cancelled'),
+                    if (status == 'cancelled')
+                      appt['confirmed_at'] == null && appt['cancelled_by_professional'] == true ? tr('Declined') : tr('Cancelled'),
+                    if (((appt['refunded_cents'] as num?) ?? 0) > 0)
+                      trx('${formatMoney(appt['refunded_cents'] as num, appt['currency'] as String?)} refunded',
+                          '${formatMoney(appt['refunded_cents'] as num, appt['currency'] as String?)} ተመልሷል'),
+                    if (awaitsProfessional(appt)) trx('Not answered', 'ምላሽ አላገኘም'),
                     if (status != 'cancelled' && status != 'completed' && joinStateOf(appt) == JoinState.ended) tr('Ended'),
                   ].join(' · '),
                   style: theme.textTheme.bodySmall,
@@ -317,6 +335,12 @@ class _PastRow extends StatelessWidget {
               ],
             ),
           ),
+          if (proUserId != null)
+            IconButton(
+              tooltip: trx('Message $proName', 'ለ$proName ይጻፉ'),
+              icon: const Icon(Icons.chat_bubble_outline_rounded, color: FriendColors.primary),
+              onPressed: () => openConversationWith(context, ref, proUserId),
+            ),
           if (proProfileId != null)
             TextButton(onPressed: () => context.push('/pros/$proProfileId'), child: Text(tr('Book again'))),
         ],
@@ -388,7 +412,7 @@ class _StatusBadge extends StatelessWidget {
     final (color, label) = switch (status) {
       'confirmed' => (FriendColors.success, tr('Confirmed')),
       'pending' => (FriendColors.warning, tr('Pending')),
-      'awaiting' => (FriendColors.warning, tr('Awaiting listener')),
+      'awaiting' => (FriendColors.warning, trx('Waiting', 'በመጠበቅ ላይ')),
       'in_progress' => (FriendColors.live, tr('In progress')),
       'cancelled' => (FriendColors.error, tr('Cancelled')),
       'completed' => (FriendColors.textSecondary, tr('Done')),

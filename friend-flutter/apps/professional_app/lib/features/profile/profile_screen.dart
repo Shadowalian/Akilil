@@ -48,8 +48,8 @@ class ProfileScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 8),
-                child: Text(label, style: theme.textTheme.labelMedium?.copyWith(color: FriendColors.textMuted)),
+                padding: const EdgeInsets.only(left: 4, bottom: 10),
+                child: Text(label, style: theme.textTheme.titleLarge),
               ),
               FriendListGroup(children: children),
             ],
@@ -65,29 +65,45 @@ class ProfileScreen extends ConsumerWidget {
             physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 24, FriendLayout.horizontal, 40),
             children: [
-              Row(
-                children: [
-                  FriendAvatar(initials: personInitial(user?.name, 'P'), size: 64, verified: status == 'approved'),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(user?.name ?? '', style: theme.textTheme.headlineMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(user?.email ?? '', style: theme.textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ],
+              FriendGradientCard(
+                gradient: FriendGradients.action,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                      child: FriendAvatar(initials: personInitial(user?.name, 'P'), size: 72, verified: status == 'approved'),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              user?.name ?? '',
+                              style: theme.textTheme.headlineMedium?.copyWith(color: Colors.white),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(
+                            user?.email ?? '',
+                            style: theme.textTheme.bodySmall?.copyWith(color: Colors.white),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
               if (status != null && status != 'approved') ...[
                 const SizedBox(height: 16),
                 CandyCard(
-                  tint: FriendColors.warning,
+                  tint: FriendColors.accent,
                   child: Row(
                     children: [
                       const Icon(Icons.hourglass_top_rounded, color: FriendColors.warning),
@@ -104,52 +120,53 @@ class ProfileScreen extends ConsumerWidget {
               ],
               const SizedBox(height: 28),
               group(tr('Your practice'), [
-                FriendMenuTile(icon: Icons.people_outline_rounded, title: tr('Clients'), onTap: () => context.push('/clients')),
+                FriendMenuTile(icon: Icons.people_rounded, title: tr('Clients'), color: FriendColors.lavender, onTap: () => context.push('/clients')),
                 FriendMenuTile(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  title: tr('Messages'),
+                  icon: Icons.chat_bubble_rounded,
+                  title: tr('Messages'), color: FriendColors.aqua,
                   subtitle: tr('Private threads with your clients'),
+                  trailing: CountOrArrow(ref.watch(unreadMessagesProvider)),
                   onTap: () => context.push('/messages'),
                 ),
                 FriendMenuTile(
-                  icon: Icons.edit_outlined,
-                  title: tr('Practice profile'),
+                  icon: Icons.edit_rounded,
+                  title: tr('Practice profile'), color: FriendColors.orange,
                   subtitle: tr('Bio, price, accepting clients'),
                   onTap: () => context.push('/care-settings'),
                 ),
                 if (profile['is_chef'] == true)
                   FriendMenuTile(
                     icon: Icons.restaurant_menu_rounded,
-                    title: tr('My recipes'),
+                    title: tr('My recipes'), color: FriendColors.accent,
                     subtitle: tr('Required for every cooking session'),
                     onTap: () => context.push('/recipes'),
                   ),
                 if (profile['can_go_live'] == true)
                   FriendMenuTile(
                     icon: Icons.sensors_rounded,
-                    title: tr('Go live'),
+                    title: tr('Go live'), color: FriendColors.live,
                     subtitle: tr('Broadcast to many, receive gifts'),
                     onTap: () => context.push('/live'),
                   ),
                 FriendMenuTile(
-                  icon: Icons.payments_outlined,
-                  title: tr('Earnings & payouts'),
+                  icon: Icons.savings_rounded,
+                  title: tr('Earnings & payouts'), color: FriendColors.green,
                   subtitle: tr('What you earned and withdrawals'),
                   onTap: () => context.push('/earnings'),
                 ),
               ]),
               group(tr('Account'), [
                 FriendMenuTile(
-                  icon: Icons.lock_outline_rounded,
-                  title: tr('Two-factor authentication'),
+                  icon: Icons.shield_rounded,
+                  title: tr('Two-factor authentication'), color: FriendColors.aquaDeep,
                   subtitle: user?.totpConfirmed == true ? tr('Enabled') : tr('Recommended'),
                   onTap: () => context.push('/2fa-setup'),
                 ),
                 const _AppLockTile(),
-                FriendMenuTile(icon: Icons.translate_rounded, title: tr('Language'), trailing: const ProLanguageSwitch()),
+                FriendMenuTile(icon: Icons.translate_rounded, title: tr('Language'), color: FriendColors.orange, trailing: const ProLanguageSwitch()),
                 FriendMenuTile(
-                  icon: Icons.mail_outline_rounded,
-                  title: tr('Support'),
+                  icon: Icons.mail_rounded,
+                  title: tr('Support'), color: FriendColors.aqua,
                   subtitle: 'help@akilil.app',
                   onTap: () => launchUrl(Uri.parse('mailto:help@akilil.app')),
                 ),
@@ -192,7 +209,7 @@ class _AppLockTileState extends ConsumerState<_AppLockTile> {
   Widget build(BuildContext context) {
     return FriendMenuTile(
       icon: Icons.fingerprint_rounded,
-      title: tr('App lock'),
+      title: tr('App lock'), color: FriendColors.lavender,
       subtitle: tr('Ask for your fingerprint after 5 minutes away'),
       trailing: Switch(
         value: _on,

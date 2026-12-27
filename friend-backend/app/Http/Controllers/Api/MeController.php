@@ -79,7 +79,18 @@ class MeController extends Controller
             abort_unless($data['category_id'], 422, 'A category is required to create a professional profile.');
         }
 
-        $profile ??= $user->professionalProfile()->make();
+        // The admin approved them for one practice, not for any other.
+        abort_if(
+            $profile && in_array($profile->verification_status, ['approved', 'in_review'], true)
+                && isset($data['category_id']) && (int) $data['category_id'] !== (int) $profile->category_id,
+            422, 'Ask our team to change what you practise.',
+        );
+        // Only an approved professional can open for bookings.
+        if ($profile?->verification_status !== 'approved' && ($data['is_accepting_clients'] ?? false)) {
+            unset($data['is_accepting_clients']);
+        }
+
+        $profile ??= $user->professionalProfile()->make(['is_accepting_clients' => false]);
         $profile->fill($data);
         $profile->save();
 

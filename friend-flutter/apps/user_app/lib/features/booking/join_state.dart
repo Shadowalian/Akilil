@@ -6,6 +6,9 @@ enum JoinState { open, early, ended, closed }
 const _opensBefore = Duration(minutes: 15);
 const _closesAfter = Duration(minutes: 15);
 
+/// A free session is only a request until the professional accepts it.
+bool awaitsProfessional(Map<String, dynamic> appt) => appt['awaiting_professional'] == true;
+
 JoinState joinStateOf(Map<String, dynamic> appt) {
   switch (appt['join_state']) {
     case 'open':

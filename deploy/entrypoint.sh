@@ -2,10 +2,19 @@
 set -e
 cd /var/www/html
 
-mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
-chmod -R ug+rwx storage bootstrap/cache || true
+rm -f /tmp/akilil-ready
+mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app bootstrap/cache
 
-if [ -f /run/secrets/notused ]; then true; fi
+# PHP runs as www-data; the key file on the host stays private to root.
+if [ -f /run/akilil/firebase.json ]; then
+  install -o www-data -g www-data -m 400 /run/akilil/firebase.json /var/lib/akilil/firebase.json
+fi
+
+# Queue and scheduler: the app service has already prepared everything.
+# They run as www-data so the log and cache files stay writable for the site.
+if [ "${AKILIL_ROLE:-web}" = "worker" ]; then
+  exec setpriv --reuid=www-data --regid=www-data --init-groups "$@"
+fi
 
 # Install PHP deps if missing (first boot after upload without vendor)
 if [ ! -f vendor/autoload.php ]; then
@@ -24,6 +33,7 @@ if [ -n "$DB_HOST" ]; then
     i=$((i+1))
     sleep 2
   done
+  [ $i -lt 60 ] || { echo "The database did not answer. Check DB_PASSWORD in deploy/.env."; exit 1; }
 fi
 
 php artisan config:clear || true
@@ -95,5 +105,11 @@ fi
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
+
+# The commands above ran as root. Hand what they wrote to the web user, or
+# the first error could not even be logged.
+chown -R www-data:www-data storage bootstrap/cache || true
+chmod -R ug+rwX storage bootstrap/cache || true
+touch /tmp/akilil-ready
 
 exec docker-php-entrypoint "$@"

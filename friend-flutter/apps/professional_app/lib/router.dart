@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show GlobalKey, NavigatorState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -40,7 +41,12 @@ final routerProvider = Provider<GoRouter>((ref) {
   // used to swallow successful logins (router never saw the user).
   final authNotifier = ref.watch(authControllerProvider);
 
+  // Calls, chats, notes and forms fill the screen, above the tabs. Never inside
+  // one: a tab keeps its pages alive, and a call must really end when it is left.
+  final root = GlobalKey<NavigatorState>();
+
   return GoRouter(
+    navigatorKey: root,
     initialLocation: AppRoutes.home,
     debugLogDiagnostics: true,
     refreshListenable: authNotifier,
@@ -57,6 +63,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (authNotifier.isAuthenticated == true && isAuthRoute && state.matchedLocation != AppRoutes.setup2fa) {
         return AppRoutes.home;
       }
+      // Until an admin approves them, the application is all there is.
+      if (authNotifier.isAuthenticated == true) {
+        final applying = state.matchedLocation == AppRoutes.onboarding;
+        if (authNotifier.mustApply && !applying) return AppRoutes.onboarding;
+        if (!authNotifier.mustApply && applying) return AppRoutes.home;
+      }
       return null;
     },
     routes: [
@@ -66,63 +78,65 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.setup2fa, builder: (_, __) => const TwoFactorSetupScreen()),
       GoRoute(path: AppRoutes.onboarding, builder: (_, __) => const OnboardingScreen()),
 
-      // Authenticated shell with bottom nav.
-      ShellRoute(
-        builder: (context, state, child) => MainShell(child: child),
-        routes: [
-          GoRoute(path: AppRoutes.home, builder: (_, __) => const DashboardScreen()),
-          GoRoute(
-            path: AppRoutes.appts,
-            builder: (_, __) => const SessionsScreen(),
-            routes: [
+      // The five tabs. Each keeps its pages, scroll place and data while the
+      // others are open. Other pages open on top of the tab you are on.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => MainShell(shell: shell),
+        branches: [
+          StatefulShellBranch(routes: [GoRoute(path: AppRoutes.home, builder: (_, __) => const DashboardScreen())]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: AppRoutes.appts,
+              builder: (_, __) => const SessionsScreen(),
+              routes: [
+                GoRoute(
+                  path: ':id/host',
+                  parentNavigatorKey: root,
+                  builder: (_, s) => SessionHostScreen(appointmentId: s.pathParameters['id']!),
+                ),
+                GoRoute(
+                  path: ':id/notes',
+                  parentNavigatorKey: root,
+                  builder: (_, s) => PostSessionNotesScreen(appointmentId: s.pathParameters['id']!),
+                ),
+              ],
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: AppRoutes.groups, builder: (_, __) => const GroupsScreen(), routes: [
               GoRoute(
-                path: ':id/host',
-                builder: (_, s) => SessionHostScreen(appointmentId: s.pathParameters['id']!),
+                path: 'meetings/:id/host',
+                parentNavigatorKey: root,
+                builder: (_, s) => GroupMeetingHostScreen(meetingId: s.pathParameters['id']!),
               ),
+              GoRoute(path: ':id', builder: (_, s) => GroupDetailScreen(groupId: s.pathParameters['id']!)),
+            ]),
+          ]),
+          StatefulShellBranch(routes: [GoRoute(path: AppRoutes.availability, builder: (_, __) => const AvailabilityScreen())]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: AppRoutes.profile, builder: (_, __) => const ProfileScreen()),
+            GoRoute(path: AppRoutes.clients, builder: (_, __) => const ClientsScreen()),
+            GoRoute(path: AppRoutes.earnings, builder: (_, __) => const EarningsScreen()),
+            GoRoute(path: '/messages', builder: (_, __) => const ProConversationsScreen(), routes: [
               GoRoute(
-                path: ':id/notes',
-                builder: (_, s) =>
-                    PostSessionNotesScreen(appointmentId: s.pathParameters['id']!),
+                path: ':id',
+                parentNavigatorKey: root,
+                builder: (_, s) => ConversationScreen(conversationId: s.pathParameters['id']!),
               ),
-            ],
-          ),
-          GoRoute(path: AppRoutes.availability, builder: (_, __) => const AvailabilityScreen()),
-          GoRoute(path: AppRoutes.groups, builder: (_, __) => const GroupsScreen(), routes: [
-            GoRoute(
-              path: 'meetings/:id/host',
-              builder: (_, s) => GroupMeetingHostScreen(
-                meetingId: s.pathParameters['id']!,
-                asHost: true,
-              ),
-            ),
-            GoRoute(
-              path: ':id',
-              builder: (_, s) =>
-                  GroupDetailScreen(groupId: s.pathParameters['id']!),
-            ),
+            ]),
           ]),
-          GoRoute(path: '/recipes', builder: (_, __) => const RecipesScreen(), routes: [
-            GoRoute(path: 'new', builder: (_, __) => const RecipeEditorScreen()),
-            GoRoute(
-              path: ':id',
-              builder: (_, s) => RecipeEditorScreen(recipeId: s.pathParameters['id']),
-            ),
-          ]),
-          GoRoute(path: '/live', builder: (_, __) => const LiveStudioScreen(), routes: [
-            GoRoute(
-              path: ':id/host',
-              builder: (_, s) => LiveHostScreen(streamId: s.pathParameters['id']!),
-            ),
-          ]),
-          GoRoute(path: '/care-settings', builder: (_, __) => const CareSettingsScreen()),
-          GoRoute(path: AppRoutes.clients,  builder: (_, __) => const ClientsScreen()),
-          GoRoute(path: '/messages', builder: (_, __) => const ProConversationsScreen(), routes: [
-            GoRoute(path: ':id', builder: (_, s) => ConversationScreen(conversationId: s.pathParameters['id']!)),
-          ]),
-          GoRoute(path: AppRoutes.earnings, builder: (_, __) => const EarningsScreen()),
-          GoRoute(path: AppRoutes.profile,  builder: (_, __) => const ProfileScreen()),
         ],
       ),
+
+      // Full-screen pages with their own bottom buttons.
+      GoRoute(path: '/recipes', builder: (_, __) => const RecipesScreen(), routes: [
+        GoRoute(path: 'new', builder: (_, __) => const RecipeEditorScreen()),
+        GoRoute(path: ':id', builder: (_, s) => RecipeEditorScreen(recipeId: s.pathParameters['id'])),
+      ]),
+      GoRoute(path: '/live', builder: (_, __) => const LiveStudioScreen(), routes: [
+        GoRoute(path: ':id/host', builder: (_, s) => LiveHostScreen(streamId: s.pathParameters['id']!)),
+      ]),
+      GoRoute(path: '/care-settings', builder: (_, __) => const CareSettingsScreen()),
     ],
   );
 });

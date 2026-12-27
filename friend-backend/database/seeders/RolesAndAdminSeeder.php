@@ -35,8 +35,8 @@ class RolesAndAdminSeeder extends Seeder
             return;
         }
 
-        $email = env('BOOTSTRAP_ADMIN_EMAIL');
-        $password = env('BOOTSTRAP_ADMIN_PASSWORD');
+        $email = config('akilil.admin.bootstrap_email');
+        $password = config('akilil.admin.bootstrap_password');
 
         if (app()->environment('production') && (! $email || ! $password || strlen($password) < 12)) {
             $this->command?->warn('No admin yet. Set BOOTSTRAP_ADMIN_EMAIL and a BOOTSTRAP_ADMIN_PASSWORD of 12+ characters, then run db:seed again.');

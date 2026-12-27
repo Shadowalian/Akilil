@@ -22,7 +22,7 @@ class ProAppointmentController extends Controller
 
         $q = Appointment::query()
             ->where('professional_user_id', $user->id)
-            ->with('client')
+            ->with(['client', 'dependent', 'recipe'])
             ->orderByDesc('scheduled_at');
 
         if ($status = $request->query('status')) {

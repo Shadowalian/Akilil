@@ -5,11 +5,9 @@ import 'package:friend_professional/l10n/tr.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'auth_controller.dart';
-import 'brand_stub.dart';
 
-/// Pro registration. Same fields as the user-app register, with a
-/// note that the user will be redirected into an onboarding wizard
-/// after the first login.
+/// Step one for a new professional: the account. The router then takes them
+/// to their application, which an admin has to approve.
 class RegisterProfessionalScreen extends ConsumerStatefulWidget {
   const RegisterProfessionalScreen({super.key});
 
@@ -84,15 +82,17 @@ class _S extends ConsumerState<RegisterProfessionalScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    proBrandMark(size: 56),
-                    const SizedBox(height: 16),
-                    Text(tr('Apply to be an Akilil Pro'), style: theme.textTheme.headlineMedium),
-                    const SizedBox(height: 8),
-                    Text("A few details. Our team checks every professional before clients can book them.",
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurface.withValues(alpha: 0.6))),
+                    BuddySays(
+                      size: 112,
+                      mood: BuddyMood.wave,
+                      title: tr('Apply to be an Akilil Pro'),
+                      text: trx(
+                        'First your account. Then you send your experience and papers, and our team decides.',
+                        'መጀመሪያ መለያዎን ይክፈቱ። ከዚያ የሥራ ልምድዎንና ሰነዶችዎን ይልካሉ፣ ቡድናችንም ይወስናል።',
+                      ),
+                    ),
                     const SizedBox(height: 24),
-                    Text(tr('What do you practise?'), style: theme.textTheme.titleSmall),
+                    Text(tr('What do you practise?'), style: theme.textTheme.titleMedium),
                     const SizedBox(height: 10),
                     FriendPillarPicker(
                       selectedSlug: _pillar,
@@ -104,7 +104,7 @@ class _S extends ConsumerState<RegisterProfessionalScreen> {
                       controller: _name,
                       decoration: InputDecoration(labelText: tr('Your name')),
                       validator: (v) =>
-                          (v == null || v.trim().length < 2) ? 'Enter your name' : null,
+                          (v == null || v.trim().length < 2) ? trx('Enter your name', 'ስምዎን ያስገቡ') : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -112,7 +112,7 @@ class _S extends ConsumerState<RegisterProfessionalScreen> {
                       keyboardType: TextInputType.emailAddress,
                       decoration: InputDecoration(labelText: tr('Email')),
                       validator: (v) =>
-                          (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
+                          (v == null || !v.contains('@')) ? tr('Enter a valid email') : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -140,14 +140,7 @@ class _S extends ConsumerState<RegisterProfessionalScreen> {
                           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
                     ],
                     const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: _busy ? null : _submit,
-                      child: _busy
-                          ? const SizedBox(
-                              height: 20, width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                          : Text(tr('Create Pro account')),
-                    ),
+                    FriendGlowButton(label: trx('Continue to your application', 'ወደ ማመልከቻዎ ይቀጥሉ'), busy: _busy, expanded: true, onPressed: _submit),
                   ],
                 ),
               ),

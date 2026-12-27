@@ -199,7 +199,7 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
       body: _loading
           ? const Padding(
               padding: EdgeInsets.all(40),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              child: FriendLoader(),
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

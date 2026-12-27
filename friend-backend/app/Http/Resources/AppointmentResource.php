@@ -19,6 +19,8 @@ class AppointmentResource extends JsonResource
             'kind'                      => $this->kind ?? 'scheduled',
             'care_format'               => $this->care_format ?? 'individual',
             'status'                    => $this->status,
+            // A free booking the professional has not answered yet.
+            'awaiting_professional'     => $this->resource->awaitsProfessional(),
             'price_cents'               => $this->price_cents,
             'currency'                  => $this->currency,
             'user_timezone'             => $this->user_timezone,
@@ -52,6 +54,7 @@ class AppointmentResource extends JsonResource
             'ended_at'                  => optional($this->ended_at)?->toIso8601String(),
             'cancelled_at'              => optional($this->cancelled_at)?->toIso8601String(),
             'cancellation_reason'       => $this->cancellation_reason,
+            'cancelled_by_professional' => $this->cancelled_by !== null && (int) $this->cancelled_by === (int) $this->professional_user_id,
             'client'   => $this->whenLoaded('client',   fn () => $this->client?->only(['id','name','avatar_path'])),
             'professional' => $this->whenLoaded('professional', fn () => $this->professional ? [
                 ...$this->professional->only(['id', 'name', 'avatar_path']),

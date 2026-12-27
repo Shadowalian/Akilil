@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 final _liveListProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
   final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/live-streams');
   return ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
 });
@@ -24,7 +25,7 @@ class LiveListScreen extends ConsumerWidget {
       subtitle: tr('Reflections with spiritual guides and cook-alongs with chefs.'),
       onRefresh: () async => ref.invalidate(_liveListProvider),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        loading: () => const FriendLoader(),
         error: (_, _) => const FriendEmptyState(icon: Icons.cloud_off_outlined, title: "Couldn't load live broadcasts"),
         data: (list) => list.isEmpty
             ? FriendEmptyState(
@@ -141,7 +142,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.push('/live');
+      context.go('/live');
     }
   }
 
@@ -168,7 +169,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     final feed = _feed;
     final session = _session;
     if (feed == null || session == null) {
-      return const Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(backgroundColor: Colors.black, body: FriendLoader());
     }
     final stream = _stream ?? const {};
     final recipe = stream['recipe'] as Map?;

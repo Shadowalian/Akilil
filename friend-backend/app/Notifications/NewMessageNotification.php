@@ -4,20 +4,17 @@ namespace App\Notifications;
 
 use App\Models\Conversation;
 use App\Models\Message;
-use Illuminate\Bus\Queueable;
+use App\Notifications\Channels\PushChannel;
+use App\Notifications\Messages\AkililMail;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
-class NewMessageNotification extends Notification
+class NewMessageNotification extends AkililNotification
 {
-    use Queueable;
-
     public function __construct(public Message $message, public Conversation $conversation) {}
 
     public function via($notifiable): array
     {
-        // FCM/APNs are wired in Task 10 once device tokens are registered.
-        return ['database'];
+        return ['database', PushChannel::class];
     }
 
     public function toArray($notifiable): array
@@ -28,16 +25,26 @@ class NewMessageNotification extends Notification
             'message_id'       => $this->message->id,
             'sender_id'        => $this->message->sender_id,
             'message_type'     => $this->message->message_type,
-            'preview'          => $this->message->message_type === 'text'
-                ? mb_substr((string) $this->message->content_encrypted, 0, 80)
-                : '[' . $this->message->message_type . ']',
+            // No preview: message text is encrypted at rest and must not be
+            // copied in plain text into the notifications table.
+        ];
+    }
+
+    public function toPush($notifiable): array
+    {
+        return [
+            'title' => __('New message'),
+            'body'  => __('Open Akilil to read it.'),
+            'data'  => ['type' => 'new_message', 'conversation_id' => $this->conversation->id],
         ];
     }
 
     public function toMail($notifiable): MailMessage
     {
-        return (new MailMessage)
+        return (new AkililMail($notifiable))
             ->subject('New message on Akilil')
-            ->line('You have a new message from ' . ($this->message->sender?->name ?? 'a friend') . '.');
+            ->title('You have a new message')
+            ->line('It is from '.($this->message->sender?->name ?? 'a friend').'.')
+            ->action('Read it', AkililMail::site(($notifiable->role ?? null) === 'professional' ? '/pro/#/messages' : '/#/messages'));
     }
 }

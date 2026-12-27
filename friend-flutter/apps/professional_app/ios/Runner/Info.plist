@@ -16,8 +16,14 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>akilil_pro</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Akilil needs your photos only when you choose one to add.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Akilil Pro needs the camera to host private video sessions.</string>
+	<string>Akilil Pro needs the camera to host private video sessions and to photograph your papers.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Akilil Pro needs the microphone to host private video sessions.</string>
 	<key>NSLocalNetworkUsageDescription</key>

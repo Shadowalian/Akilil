@@ -7,8 +7,9 @@ import 'package:flutter/services.dart';
 
 import '../theme/design_tokens.dart';
 import '../util/i18n.dart';
+import 'playful.dart';
 
-TextStyle _caption({Color? color, FontWeight weight = FontWeight.w500}) => friendFont(
+TextStyle _caption({Color? color, FontWeight weight = FontWeight.w700}) => friendFont(
       fontSize: FriendTypeScale.caption,
       height: 1.3,
       fontWeight: weight,
@@ -28,7 +29,13 @@ class FriendLivePulse extends StatefulWidget {
 
 class _FriendLivePulseState extends State<FriendLivePulse> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    friendReduceMotion(context) ? _c.stop() : _c.repeat();
+  }
 
   @override
   void dispose() {
@@ -74,23 +81,21 @@ class FriendSosChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    return FriendChunky(
+      onTap: onTap,
+      radius: 14,
+      lip: 3,
       color: FriendColors.errorContainer,
-      borderRadius: BorderRadius.circular(FriendRadii.pill),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(FriendRadii.pill),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.emergency_rounded, size: 15, color: FriendColors.error),
-              const SizedBox(width: 6),
-              Text(coreTr('SOS'), style: _caption(color: FriendColors.error, weight: FontWeight.w600)),
-            ],
-          ),
-        ),
+      border: null,
+      lipColor: FriendColors.error.withValues(alpha: 0.35),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.emergency_rounded, size: 17, color: FriendColors.error),
+          const SizedBox(width: 5),
+          Text(coreTr('SOS'), style: _caption(color: FriendColors.error, weight: FontWeight.w900)),
+        ],
       ),
     );
   }
@@ -133,20 +138,7 @@ class FriendStitchProgressTrack extends StatelessWidget {
         children: [
           Text(stepLabel, style: _caption(color: FriendColors.textMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: progress),
-              duration: const Duration(milliseconds: 350),
-              curve: Curves.easeOutCubic,
-              builder: (context, v, _) => LinearProgressIndicator(
-                value: v,
-                minHeight: 4,
-                color: FriendColors.primary,
-                backgroundColor: FriendColors.recessed,
-              ),
-            ),
-          ),
+          FriendProgressBar(value: progress),
         ],
       ),
     );
@@ -237,7 +229,7 @@ class FriendIntentChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final radius = BorderRadius.circular(FriendRadii.medium);
+    final radius = BorderRadius.circular(FriendRadii.large);
     return Semantics(
       selected: selected,
       button: true,
@@ -245,7 +237,7 @@ class FriendIntentChip extends StatelessWidget {
         color: selected ? FriendColors.primaryLight : FriendColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: selected ? FriendColors.primary : FriendColors.border, width: selected ? 1.5 : 1),
+          side: BorderSide(color: selected ? FriendColors.primary : FriendColors.border, width: 2),
         ),
         child: InkWell(
           onTap: () {
@@ -320,7 +312,7 @@ class FriendPhqRadioOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(FriendRadii.medium);
+    final radius = BorderRadius.circular(FriendRadii.large);
     return Semantics(
       selected: selected,
       inMutuallyExclusiveGroup: true,
@@ -329,7 +321,7 @@ class FriendPhqRadioOption extends StatelessWidget {
         color: selected ? FriendColors.primaryLight : FriendColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: selected ? FriendColors.primary : FriendColors.border),
+          side: BorderSide(color: selected ? FriendColors.primary : FriendColors.border, width: 2),
         ),
         child: InkWell(
           onTap: () {
@@ -359,7 +351,7 @@ class FriendPhqRadioOption extends StatelessWidget {
                     label,
                     style: friendFont(
                       fontSize: FriendTypeScale.bodyMedium,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                       color: FriendColors.textPrimary,
                     ),
                   ),
@@ -393,7 +385,7 @@ class FriendStitchFilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(roundedRect ? FriendRadii.medium : FriendRadii.pill);
+    final radius = BorderRadius.circular(14);
     final fg = selected ? Colors.white : FriendColors.textPrimary;
     return Semantics(
       selected: selected,
@@ -402,7 +394,7 @@ class FriendStitchFilterPill extends StatelessWidget {
         color: selected ? FriendColors.selected : FriendColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: selected ? FriendColors.selected : FriendColors.borderStrong),
+          side: BorderSide(color: selected ? FriendColors.selected : FriendColors.borderStrong, width: 2),
         ),
         child: InkWell(
           onTap: () {
@@ -416,7 +408,7 @@ class FriendStitchFilterPill extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: 6)],
-                Text(label, style: friendFont(fontSize: 13, fontWeight: FontWeight.w500, color: fg, height: 1.3)),
+                Text(label, style: friendFont(fontSize: 13, fontWeight: FontWeight.w700, color: fg, height: 1.3)),
               ],
             ),
           ),
@@ -460,11 +452,11 @@ class FriendStitchStickyBar extends StatelessWidget {
                 children: [
                   if (onBack != null) ...[
                     SizedBox(
-                      width: 52,
-                      height: 52,
+                      width: 54,
+                      height: 54,
                       child: OutlinedButton(
                         onPressed: onBack,
-                        style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(52, 52)),
+                        style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(54, 54)),
                         child: const Icon(Icons.arrow_back_rounded, size: 20),
                       ),
                     ),
@@ -539,7 +531,7 @@ class FriendStitchBookBar extends StatelessWidget {
                             amount,
                             style: friendFont(
                               fontSize: 22,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w800,
                               letterSpacing: -0.4,
                               color: FriendColors.textPrimary,
                               fontFeatures: friendTabular,

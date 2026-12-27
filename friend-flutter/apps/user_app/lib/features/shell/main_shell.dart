@@ -6,38 +6,22 @@ import 'package:core/core.dart';
 
 import '../../l10n/app_locale.dart';
 
-/// Authenticated shell — cream canvas + floating capsule dock only.
+/// Authenticated shell — page canvas and the docked tab bar.
 /// No Scaffold bottom chrome (that was painting the full-width block).
 class MainShell extends ConsumerWidget {
-  const MainShell({super.key, required this.child});
-  final Widget child;
+  const MainShell({super.key, required this.shell});
+  final StatefulNavigationShell shell;
 
-  int _indexFor(String location) {
-    if (location.startsWith('/today')) return 0;
-    if (location.startsWith('/appointments')) return 2;
-    if (location.startsWith('/journal') || location.startsWith('/mood')) {
-      return 3;
-    }
-    if (location == '/' || location.startsWith('/pros') || location.startsWith('/recipes')) return 1;
-    // Everything else (wallet, settings, groups, live, worksheets…) is
-    // reached from the Profile menu, so Profile stays highlighted.
-    return 4;
+  void _open(int i) {
+    // Tapping the tab you are on goes back to its first page.
+    shell.goBranch(i, initialLocation: i == shell.currentIndex);
+    Freshness.instance.refresh(olderThan: Freshness.staleAfter);
   }
-
-  /// The dock stays on every ordinary page, like a tab bar should. It steps
-  /// aside only where the screen needs its own bottom: booking, a video or
-  /// live room, a chat thread with its composer, and the journal editor.
-  static final _fullScreen = RegExp(
-    r'^/(pros/\d+/book|appointments/\d+/(room|setup)|live/\d|groups/meetings/\d|messages/\d|journal/(edit|\d))',
-  );
-
-  bool _hideDock(String location) => _fullScreen.hasMatch(location);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
-    final location = GoRouterState.of(context).matchedLocation;
-    final index = _indexFor(location);
+    final unread = ref.watch(unreadMessagesProvider);
 
     final tabs = <FriendDockItem>[
       FriendDockItem(
@@ -69,6 +53,8 @@ class MainShell extends ConsumerWidget {
         icon: Icons.person_outline_rounded,
         selectedIcon: Icons.person_rounded,
         label: s.profile,
+        // Messages open from Profile.
+        badge: unread,
       ),
     ];
 
@@ -78,22 +64,10 @@ class MainShell extends ConsumerWidget {
       color: FriendColors.background,
       child: Column(
         children: [
-          Expanded(child: SafeArea(bottom: false, child: child)),
-          // Pages opened on top (a call, a booking) don't change the tab's
-          // location, so follow the router's top page to hide the dock.
-          ListenableBuilder(
-            listenable: GoRouter.of(context).routerDelegate,
-            builder: (context, _) {
-              final config = GoRouter.of(context).routerDelegate.currentConfiguration;
-              final top = config.isEmpty ? location : config.last.matchedLocation;
-              if (_hideDock(top) || _hideDock(location)) return const SizedBox.shrink();
-              return FriendFloatingDock(
-                items: tabs,
-                selectedIndex: index,
-                onSelected: (i) => context.go(tabs[i].path),
-              );
-            },
-          ),
+          // The router insets every page but Home, whose sky runs under the
+          // status bar.
+          Expanded(child: TabStage(child: SafeArea(top: false, bottom: false, child: shell))),
+          FriendFloatingDock(items: tabs, selectedIndex: shell.currentIndex, onSelected: _open),
         ],
       ),
     );

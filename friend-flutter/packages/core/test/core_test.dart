@@ -7,13 +7,13 @@ import 'package:core/core.dart';
 /// or theme regressions during refactors.
 ///
 void main() {
-  test('light palette matches the v4 warm & bright tokens', () {
-    expect(FriendColors.background.toARGB32(), 0xFFFFF8EE); // cream canvas
-    expect(FriendColors.primary.toARGB32(), 0xFFCC4A0A); // orange, readable under white text
-    expect(FriendColors.orange.toARGB32(), 0xFFF97316);
-    expect(FriendColors.aqua.toARGB32(), 0xFF0EA5B7);
-    expect(FriendColors.accent.toARGB32(), 0xFFFBBF24); // sunny yellow
-    expect(FriendColors.textPrimary.toARGB32(), 0xFF1F2A37);
+  test('light palette matches the quiet city tokens', () {
+    expect(FriendColors.background.toARGB32(), 0xFFF2F5F8); // cool paper
+    expect(FriendColors.primary.toARGB32(), 0xFF1259C9); // blue, readable under white text
+    expect(FriendColors.orange.toARGB32(), 0xFFD9603B);
+    expect(FriendColors.aqua.toARGB32(), 0xFF1786B4);
+    expect(FriendColors.accent.toARGB32(), 0xFFFFC21A); // amber
+    expect(FriendColors.textPrimary.toARGB32(), 0xFF0E1B2E);
     expect(FriendColors.selected, FriendColors.primary);
   });
 

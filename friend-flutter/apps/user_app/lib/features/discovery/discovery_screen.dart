@@ -27,7 +27,7 @@ TextStyle _geist(
     color: color,
     letterSpacing: letterSpacing,
     height: height,
-    fontFamily: 'Geist',
+    fontFamily: friendFontFamily,
     fontFamilyFallback: _ethiopicFallback,
   );
 }
@@ -73,6 +73,7 @@ final _discoverChipProvider = StateProvider<String>((ref) => 'all');
 
 final _prosFutureProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.keepFresh();
   final filters = ref.watch(_filterProvider);
   final pillar = ref.watch(discoverPillarProvider);
   final search = ref.watch(_searchProvider).trim();
@@ -201,7 +202,7 @@ class DiscoveryScreen extends ConsumerWidget {
         loading: () => body([
           const SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+            child: FriendLoader(),
           ),
         ]),
         error: (e, st) => body([
@@ -391,6 +392,7 @@ class _FaithChipsRow extends ConsumerWidget {
 
 /// What is actually live in this pillar right now (nothing → no card).
 final _liveInPillarProvider = FutureProvider.autoDispose.family<Map<String, dynamic>?, String>((ref, pillar) async {
+  ref.keepFresh();
   final res = await ref.read(dioProvider).get<Map<String, dynamic>>(
     '/live-streams',
     queryParameters: {'category': pillar, 'status': 'live', 'per_page': 1},

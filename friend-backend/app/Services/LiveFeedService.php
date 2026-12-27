@@ -40,6 +40,13 @@ class LiveFeedService
         return $this->push($stream, 'system', null, $what, $payload);
     }
 
+    /** Off air: tells everyone watching. */
+    public function finish(LiveStream $stream): void
+    {
+        $stream->update(['status' => 'ended', 'ended_at' => now()]);
+        $this->system($stream, 'ended');
+    }
+
     /** Keep the high-water mark of concurrent viewers. */
     public function touchPeak(LiveStream $stream): int
     {

@@ -20,6 +20,7 @@ class ProfessionalProfile extends Model
         'rating_avg', 'rating_count', 'sessions_completed', 'is_accepting_clients',
         'offers_free_listening',
         'care_formats', 'age_groups', 'couples_rate_cents', 'family_rate_cents',
+        'experience_summary', 'application_submitted_at', 'review_note',
     ];
 
     protected function casts(): array
@@ -34,6 +35,7 @@ class ProfessionalProfile extends Model
             'sessions_completed'  => 'integer',
             'badge_active'        => 'boolean',
             'badge_issued_at'     => 'datetime',
+            'application_submitted_at' => 'datetime',
             'is_accepting_clients'=> 'boolean',
             'offers_free_listening' => 'boolean',
             'care_formats'        => 'array',

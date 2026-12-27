@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../state/keep_fresh.dart';
+
 /// Secure storage for the Sanctum API token returned by POST /api/auth/login.
 ///
 /// Keeps an in-memory copy so the Dio interceptor can attach the Bearer token
@@ -32,6 +34,7 @@ class TokenStorage {
 
   Future<void> write(String token) async {
     _memory = token;
+    Freshness.instance.forgetAll();
     try {
       await _secure.write(key: _tokenKey, value: token);
     } catch (_) {
@@ -42,6 +45,7 @@ class TokenStorage {
 
   Future<void> clear() async {
     _memory = null;
+    Freshness.instance.forgetAll();
     try {
       await _secure.delete(key: _tokenKey);
     } catch (_) {/* ignore */}

@@ -13,6 +13,9 @@ use App\Models\AppointmentParticipant;
 use App\Models\Dependent;
 use App\Models\ProfessionalProfile;
 use App\Models\User;
+use App\Notifications\BookingCancelledNotification;
+use App\Notifications\BookingConfirmedNotification;
+use App\Notifications\BookingRequestedNotification;
 use App\Notifications\SessionInviteNotification;
 use App\Services\CookingRules;
 use App\Services\EarningsService;
@@ -157,7 +160,8 @@ class AppointmentController extends Controller
                 throw ValidationException::withMessages(['scheduled_at' => ['You already have a session at this time.']]);
             }
 
-            // Paid up front, so it is confirmed for both sides immediately.
+            // Paid up front: confirmed for both sides immediately. Free: a
+            // request that holds the time until the professional answers.
             $appt = Appointment::create([
                 'user_id'                  => $client->id,
                 'dependent_id'             => $dependent?->id,
@@ -168,8 +172,8 @@ class AppointmentController extends Controller
                 'duration_minutes'         => $duration,
                 'session_type'             => $sessionType,
                 'care_format'              => $format,
-                'status'                   => 'confirmed',
-                'confirmed_at'             => now(),
+                'status'                   => $priceCents > 0 ? 'confirmed' : 'pending',
+                'confirmed_at'             => $priceCents > 0 ? now() : null,
                 'price_cents'              => $priceCents,
                 'currency'                 => $currency,
                 'user_timezone'            => $tz,
@@ -197,19 +201,99 @@ class AppointmentController extends Controller
             return $appt;
         });
 
-        // Confirmation, reminders and invitations go out after the booking is committed.
-        $client->notify(new \App\Notifications\BookingConfirmedNotification($appt));
-        SendAppointmentReminderJob::dispatch($appt->id, 'reminder_24h')->delay($startUtc->subHours(24));
-        SendAppointmentReminderJob::dispatch($appt->id, 'reminder_1h')->delay($startUtc->subHour());
-
-        foreach ($appt->participants as $participant) {
-            if ($participant->email) {
-                Notification::route('mail', $participant->email)
-                    ->notify(new SessionInviteNotification($appt, $participant, $client->name));
-            }
+        // Messages go out after the booking is committed.
+        if ($appt->awaitsProfessional()) {
+            $professional->notify(new BookingRequestedNotification($appt));
+        } else {
+            $this->announceConfirmed($appt);
         }
 
         return response()->json((new AppointmentResource($appt->fresh(self::WITH)))->toArray($request), 201);
+    }
+
+    /** Confirmation, reminders and invitations, once a session is really on. */
+    private function announceConfirmed(Appointment $appt): void
+    {
+        $appt->client?->notify(new BookingConfirmedNotification($appt));
+        $appt->professional?->notify(new BookingConfirmedNotification($appt));
+        SendAppointmentReminderJob::schedule($appt);
+
+        foreach ($appt->participants()->where('status', 'invited')->whereNotNull('email')->get() as $participant) {
+            Notification::route('mail', $participant->email)
+                ->notify(new SessionInviteNotification($appt, $participant, (string) $appt->client?->name));
+        }
+    }
+
+    /**
+     * POST /api/appointments/{id}/accept
+     * The professional says yes to a free session.
+     */
+    public function accept(Request $request, int $id): JsonResponse
+    {
+        $appt = DB::transaction(function () use ($request, $id) {
+            $appt = $this->lockForAnswer($request->user(), $id);
+            $walkIn = $appt->kind === 'listening_request';
+            abort_if(! $walkIn && $appt->scheduled_at->isPast(), 422, 'The time of this request has passed.');
+
+            $appt->update([
+                'status'       => 'confirmed',
+                'confirmed_at' => now(),
+                // A walk-in starts the moment it is accepted.
+                ...($walkIn ? ['scheduled_at' => now()->subMinute()] : []),
+            ]);
+
+            return $appt;
+        });
+
+        if ($appt->kind === 'listening_request') {
+            $appt->client?->notify(new BookingConfirmedNotification($appt));
+        } else {
+            $this->announceConfirmed($appt);
+        }
+
+        return response()->json([
+            'message'     => 'Session accepted.',
+            'appointment' => (new AppointmentResource($appt->fresh(self::WITH)))->toArray($request),
+        ]);
+    }
+
+    /**
+     * POST /api/appointments/{id}/decline
+     * The professional says no to a free session. A paid one cannot be
+     * declined, only cancelled, which refunds the client in full.
+     */
+    public function decline(Request $request, int $id): JsonResponse
+    {
+        $reason = $request->validate(['reason' => ['nullable', 'string', 'max:512']])['reason'] ?? null;
+
+        $appt = DB::transaction(function () use ($request, $id, $reason) {
+            $appt = $this->lockForAnswer($request->user(), $id);
+            $appt->update([
+                'status'              => 'cancelled',
+                'cancelled_at'        => now(),
+                'cancelled_by'        => $request->user()->id,
+                'cancellation_reason' => $reason ?: 'declined_by_professional',
+            ]);
+
+            return $appt;
+        });
+        $appt->client?->notify(new BookingCancelledNotification($appt, declined: true));
+
+        return response()->json([
+            'message'     => 'Request declined.',
+            'appointment' => (new AppointmentResource($appt->fresh(self::WITH)))->toArray($request),
+        ]);
+    }
+
+    /** The request being answered, locked so it is only answered once. */
+    private function lockForAnswer(User $user, int $id): Appointment
+    {
+        $appt = Appointment::lockForUpdate()->findOrFail($id);
+        abort_unless($user->id === $appt->professional_user_id, 403, 'Only the professional can answer this request.');
+        abort_if($appt->price_cents > 0, 422, 'This session is paid. Cancel it instead, and the client is refunded in full.');
+        abort_unless($appt->status === 'pending', 422, 'This request was already answered or cancelled.');
+
+        return $appt;
     }
 
     /**
@@ -320,12 +404,20 @@ class AppointmentController extends Controller
             if (! $this->slots->isSlotBookable($appt->professional, $newStart, $duration)) {
                 throw ValidationException::withMessages(['scheduled_at' => ['New slot is not available.']]);
             }
-            // Stays `confirmed`: a moved session still occupies its (new) slot.
-            $appt->update(['scheduled_at' => $newStart, 'status' => 'confirmed']);
-            // re-arm reminders
-            SendAppointmentReminderJob::dispatch($appt->id, 'reminder_24h')->delay($newStart->subHours(24));
-            SendAppointmentReminderJob::dispatch($appt->id, 'reminder_1h')->delay($newStart->subHour());
+            // Paid stays `confirmed`. Free goes back to the professional: they
+            // agreed to the old time, not to this one. Both hold the new slot.
+            $paid = $appt->price_cents > 0;
+            $appt->update([
+                'scheduled_at' => $newStart,
+                'status'       => $paid ? 'confirmed' : 'pending',
+                'confirmed_at' => $paid ? $appt->confirmed_at : null,
+            ]);
         });
+        if ($appt->awaitsProfessional()) {
+            $appt->professional?->notify(new BookingRequestedNotification($appt));
+        } else {
+            SendAppointmentReminderJob::schedule($appt);   // the old time's jobs drop themselves
+        }
 
         return response()->json((new AppointmentResource($appt->fresh()))->toArray($request));
     }
@@ -359,6 +451,10 @@ class AppointmentController extends Controller
         };
 
         DB::transaction(function () use ($appt, $request, $user, $policy, $refundCents) {
+            // Two taps, or both sides at once, must not refund twice.
+            $status = Appointment::whereKey($appt->id)->lockForUpdate()->value('status');
+            abort_unless(in_array($status, ['pending', 'confirmed', 'rescheduled'], true), 422, 'Cannot cancel in current status.');
+
             $appt->update([
                 'status'              => 'cancelled',
                 'cancelled_at'        => now(),
@@ -375,6 +471,11 @@ class AppointmentController extends Controller
                 $this->earnings->record($appt->professional, 'session', $kept, $appt, $appt->currency);
             }
         });
+
+        // Whoever did not cancel needs to hear about it (both, if support did).
+        collect([$appt->client, $appt->professional])->filter()
+            ->reject(fn (User $party) => $party->id === $user->id)
+            ->each(fn (User $party) => $party->notify(new BookingCancelledNotification($appt)));
 
         return response()->json([
             'message'        => 'Appointment cancelled.',

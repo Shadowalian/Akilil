@@ -120,8 +120,8 @@ class DiscoveryAndBookingTest extends TestCase
             ->getJson("/api/professionals/{$this->pro->id}/available-slots?date={$monday}&timezone=UTC");
         $res->assertOk();
 
-        // 09:00–12:00 with 45min slots = 4 slots
-        $this->assertCount(4, $res->json('slots'));
+        // 45 min inside 09:00–12:00, every half hour: 09:00 … 11:00.
+        $this->assertSame(['09:00', '09:30', '10:00', '10:30', '11:00'], $this->times($res));
     }
 
     public function test_available_slots_excludes_overlapping_booking(): void
@@ -145,11 +145,8 @@ class DiscoveryAndBookingTest extends TestCase
         $res = $this->actingAs($this->client)
             ->getJson("/api/professionals/{$this->pro->id}/available-slots?date={$monday->format('Y-m-d')}&timezone=UTC");
         $res->assertOk();
-        // Slots in the 09:00-12:00 window with 45min duration, 0 buffer:
-        //   09:00, 09:45, 10:30, 11:15   (4 total)
-        // A 10:00-10:45 appointment overlaps the 09:45-10:30 AND 10:30-11:15 slots
-        // (both start before 10:45 and end after 10:00). So 2 slots remain.
-        $this->assertCount(2, $res->json('slots'));
+        // 09:30, 10:00 and 10:30 would run into the 10:00–10:45 session.
+        $this->assertSame(['09:00', '11:00'], $this->times($res));
     }
 
     public function test_available_slots_excludes_blocked_times(): void
@@ -164,7 +161,12 @@ class DiscoveryAndBookingTest extends TestCase
         $res = $this->actingAs($this->client)
             ->getJson("/api/professionals/{$this->pro->id}/available-slots?date={$monday->format('Y-m-d')}&timezone=UTC");
         $res->assertOk();
-        $this->assertCount(2, $res->json('slots'));     // 10:00 and 10:45 are blocked
+        $this->assertSame(['09:00', '11:00'], $this->times($res));     // blocked 10:00–11:00
+    }
+
+    private function times($res): array
+    {
+        return array_map(fn ($s) => substr($s['start_at'], 11, 5), $res->json('slots'));
     }
 
     /* ---- Booking ---- */

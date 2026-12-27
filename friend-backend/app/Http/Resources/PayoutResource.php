@@ -24,6 +24,8 @@ class PayoutResource extends JsonResource
                 default      => $this->status,
             },
             'gateway'       => $this->gateway,
+            'destination'   => $this->destination,
+            'failure_reason' => $this->failure_reason,
             'scheduled_for' => optional($this->scheduled_for)?->toDateString(),
             'processed_at'  => optional($this->processed_at)?->toIso8601String(),
             'created_at'    => optional($this->created_at)?->toIso8601String(),

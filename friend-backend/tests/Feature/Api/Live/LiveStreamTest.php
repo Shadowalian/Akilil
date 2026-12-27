@@ -57,6 +57,22 @@ class LiveStreamTest extends TestCase
             ->assertJsonPath('data.0.status', 'live')->assertJsonPath('data.0.viewer_count', 1);
     }
 
+    public function test_a_broadcast_the_host_walked_away_from_closes_and_does_not_block_a_new_one(): void
+    {
+        [$guide, $id] = $this->onAir();
+        $this->actingAs($guide)->postJson('/api/live-streams', ['title' => 'Second one'])->assertStatus(422);
+
+        // The host's app keeps asking for the feed: still on air.
+        $this->travel(9)->minutes();
+        $this->actingAs($guide)->getJson("/api/live-streams/{$id}/events")->assertOk();
+        $this->travel(9)->minutes();
+        $this->assertFalse(LiveStream::find($id)->isForgotten());
+
+        $this->travel(5)->minutes();
+        $this->actingAs($guide)->postJson('/api/live-streams', ['title' => 'Second one'])->assertCreated();
+        $this->assertSame('ended', LiveStream::find($id)->status);
+    }
+
     public function test_clinical_psychiatry_cannot_broadcast(): void
     {
         $this->actingAs($this->pro('psychiatry'))->postJson('/api/live-streams', ['title' => 'Open clinic'])->assertForbidden();

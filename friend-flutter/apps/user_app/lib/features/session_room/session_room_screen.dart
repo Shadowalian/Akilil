@@ -7,8 +7,9 @@ import 'package:go_router/go_router.dart';
 import 'package:core/core.dart';
 
 import '../../router.dart';
+import '../messaging/conversations_screen.dart';
 
-/// Client session room — Stitch pre-flight chrome, then Jitsi Meet WebView.
+/// Client session room — straight into the call.
 class SessionRoomScreen extends ConsumerStatefulWidget {
   const SessionRoomScreen({super.key, required this.appointmentId});
   final String appointmentId;
@@ -19,19 +20,36 @@ class SessionRoomScreen extends ConsumerStatefulWidget {
 
 class _SessionRoomScreenState extends ConsumerState<SessionRoomScreen> {
   bool _loading = true;
-  // Straight into the call after Join: no second waiting screen.
-  bool _admitted = true;
   String? _roomUrl;
   String? _jwt;
   String? _displayName;
-  String? _clinicianName;
   String? _error;
   int? _recipeId;
+
+  /// The professional finished the session.
+  bool _ended = false;
+  int? _proUserId;
+  String? _proName;
 
   @override
   void initState() {
     super.initState();
     _initSession();
+  }
+
+  Future<bool> _isOver() async {
+    final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/appointments/${widget.appointmentId}');
+    final a = (res.data?['data'] as Map<String, dynamic>?) ?? res.data ?? const {};
+    _proUserId = (a['professional_user_id'] as num?)?.toInt();
+    _proName = (a['professional'] as Map?)?['name'] as String?;
+    return const {'completed', 'cancelled'}.contains(a['status']);
+  }
+
+  Future<void> _showEnded() async {
+    setState(() => _ended = true);
+    // Whom to offer a message to.
+    if (_proUserId == null) await _isOver().catchError((_) => true);
+    if (mounted) setState(() {});
   }
 
   Future<void> _initSession() async {
@@ -46,13 +64,13 @@ class _SessionRoomScreenState extends ConsumerState<SessionRoomScreen> {
       setState(() {
         _roomUrl = (session['room_url'] as String?)?.trim();
         _jwt = session['token'] as String?;
-        _clinicianName = (data['professional_name'] as String?) ??
-            (data['display_name'] as String?);
         if (data['display_name'] is String &&
             (data['display_name'] as String).isNotEmpty) {
           _displayName = data['display_name'] as String;
         }
         _loading = false;
+        final id = int.tryParse(widget.appointmentId);
+        if (id != null) SessionReminders.instance.joined(id);
         if (_roomUrl == null || _roomUrl!.isEmpty) {
           _error = "Couldn't open the session room.";
         }
@@ -60,6 +78,11 @@ class _SessionRoomScreenState extends ConsumerState<SessionRoomScreen> {
     } on DioException catch (e) {
       if (!mounted) return;
       final body = e.response?.data;
+      if (e.response?.statusCode == 422 && await _isOver().catchError((_) => false)) {
+        if (mounted) setState(() => _ended = true);
+        return;
+      }
+      if (!mounted) return;
       setState(() {
         _loading = false;
         _error = apiErrorMessage(body, "Couldn't open the session room.");
@@ -86,6 +109,37 @@ class _SessionRoomScreenState extends ConsumerState<SessionRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_ended) {
+      final name = _proName;
+      return Scaffold(
+        backgroundColor: FriendColors.background,
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(FriendLayout.horizontal),
+            child: Column(
+              children: [
+                FriendEmptyState(
+                  icon: Icons.task_alt_rounded,
+                  title: trx('Your session has ended', 'ቆይታዎ አብቅቷል'),
+                  message: name == null
+                      ? trx('Thank you for being here.', 'ስለመጡ እናመሰግናለን።')
+                      : trx('$name closed the session. Thank you for being here.', '$name ቆይታውን ዘግተዋል። ስለመጡ እናመሰግናለን።'),
+                  ctaLabel: trx('Done', 'ጨርስ'),
+                  onCta: _leave,
+                ),
+                if (_proUserId != null)
+                  FriendGlowButton(
+                    label: trx('Send a message', 'መልእክት ይላኩ'),
+                    icon: Icons.chat_bubble_outline_rounded,
+                    secondary: true,
+                    onPressed: () => openConversationWith(context, ref, _proUserId!),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     if (_loading) {
       return SessionConnectingView(
         message: tr('Getting your room ready…'),
@@ -117,150 +171,18 @@ class _SessionRoomScreenState extends ConsumerState<SessionRoomScreen> {
       );
     }
 
-    if (!_admitted) {
-      return Scaffold(
-        backgroundColor: FriendColors.background,
-        appBar: FriendStitchGlassHeader(
-          title: tr('Waiting room'),
-          onBack: _leave,
-          onSos: () => context.push(AppRoutes.crisis),
-          showProfileAvatar: false,
-        ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            FriendLayout.horizontal,
-            12,
-            FriendLayout.horizontal,
-            24,
-          ),
-          children: [
-            _WaitingRoomCard(clinicianName: _clinicianName ?? tr('Your clinician')),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: FriendColors.surfaceLowest,
-                borderRadius: BorderRadius.circular(FriendRadii.medium),
-                boxShadow: FriendElevation.card,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.videocam_outlined, color: FriendColors.primary, size: 20),
-                      const SizedBox(width: 8),
-                      Text(
-                        tr('Camera & audio check'),
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    tr('Your camera and microphone turn on when you join. You can switch your camera off at any time inside the room.'),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: FriendColors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            FriendVaultBadge(label: tr('Private session • encrypted in transit')),
-          ],
-        ),
-        bottomNavigationBar: FriendStitchStickyBar(
-          primaryLabel: tr('Join session'),
-          primaryEnabled: _roomUrl != null,
-          onPrimary: () => setState(() => _admitted = true),
-        ),
-      );
-    }
-
     return Scaffold(
       backgroundColor: FriendDarkColors.background,
-      body: SafeArea(
-        child: JitsiSessionView(
-          roomUrl: _roomUrl!,
-          jwt: _jwt,
-          displayName: _displayName,
-          onLeave: _leave,
-          onSos: () => context.push(AppRoutes.crisis),
-        ),
-      ),
-    );
-  }
-}
-
-class _WaitingRoomCard extends StatelessWidget {
-  const _WaitingRoomCard({required this.clinicianName});
-  final String clinicianName;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: FriendColors.surfaceLowest,
-        borderRadius: BorderRadius.circular(FriendRadii.medium),
-        boxShadow: FriendElevation.card,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: FriendColors.surfaceContainer,
-                  borderRadius: BorderRadius.circular(FriendRadii.pill),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const FriendLivePulse(size: 8),
-                    const SizedBox(width: 6),
-                    Text(
-                      tr('ROOM READY'),
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(color: FriendColors.accentDeep),
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              Icon(Icons.lock_outline_rounded, size: 16, color: FriendColors.primary),
-              const SizedBox(width: 4),
-              Text(
-                tr('Private'),
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: FriendColors.textSecondary),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FriendAvatar(size: 56, initials: personInitial(clinicianName)),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      clinicianName,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      tr('Your professional joins at the session time. You will see them here when they arrive.'),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: FriendColors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
+      // The chat inside the call makes room for the keyboard itself.
+      resizeToAvoidBottomInset: false,
+      body: JitsiSessionView(
+        roomUrl: _roomUrl!,
+        jwt: _jwt,
+        displayName: _displayName,
+        onLeave: _leave,
+        onEnded: _showEnded,
+        isOver: _isOver,
+        onSos: () => context.push(AppRoutes.crisis),
       ),
     );
   }

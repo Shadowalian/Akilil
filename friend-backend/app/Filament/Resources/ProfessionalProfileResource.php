@@ -5,7 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Concerns\StaffAccess;
 use App\Filament\Resources\ProfessionalProfileResource\Pages;
 use App\Models\ProfessionalProfile;
-use App\Notifications\ProfessionalVerifiedNotification;
+use App\Services\ProfessionalApplication;
 use Filament\Forms;
 use Filament\Infolists;
 use Filament\Forms\Form;
@@ -13,6 +13,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Validation\ValidationException;
 
 class ProfessionalProfileResource extends Resource
 {
@@ -49,8 +50,9 @@ class ProfessionalProfileResource extends Resource
                             'approved'   => 'Approved',
                             'rejected'   => 'Rejected',
                             'revoked'    => 'Revoked',
-                        ])->required(),
-                    Forms\Components\TextInput::make('rejection_reason')->visible(fn ($get) => $get('verification_status') === 'rejected'),
+                        ])
+                        ->disabled()
+                        ->helperText('Use Approve, Decline or Revoke, so nobody is let in without an application.'),
                     Forms\Components\Toggle::make('badge_active')
                         ->helperText('Issue the green "verified" badge.'),
                     Forms\Components\Toggle::make('is_accepting_clients')
@@ -81,7 +83,11 @@ class ProfessionalProfileResource extends Resource
                     Infolists\Components\TextEntry::make('experience_years')->label('Experience')->suffix(' years')->placeholder('—'),
                     Infolists\Components\TextEntry::make('rating_avg')->label('Rating')
                         ->formatStateUsing(fn ($state, ProfessionalProfile $r) => number_format((float) $state, 1).' from '.$r->rating_count.' reviews'),
-                    Infolists\Components\TextEntry::make('bio')->columnSpanFull()->placeholder('—'),
+                    Infolists\Components\TextEntry::make('application_submitted_at')->label('Applied')->dateTime()->placeholder('Not sent yet'),
+                    Infolists\Components\TextEntry::make('experience_summary')->label('Experience (only our team sees this)')->columnSpanFull()->placeholder('—'),
+                    Infolists\Components\TextEntry::make('bio')->label('About them (clients see this)')->columnSpanFull()->placeholder('—'),
+                    Infolists\Components\TextEntry::make('review_note')->label('Reason for the last decline')->columnSpanFull()
+                        ->visible(fn (ProfessionalProfile $r) => (bool) $r->review_note),
                 ]),
             Infolists\Components\Section::make('Sessions and prices')
                 ->columns(4)
@@ -126,48 +132,14 @@ class ProfessionalProfileResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('verification_status')
                     ->options([
-                        'pending' => 'Pending',
-                        'in_review' => 'In review',
+                        'in_review' => 'Waiting for your decision',
+                        'pending' => 'Has not applied yet',
                         'approved' => 'Approved',
                         'rejected' => 'Rejected',
                     ]),
             ])
             ->actions([
-                Tables\Actions\Action::make('approve')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->visible(fn (ProfessionalProfile $r) => in_array($r->verification_status, ['pending', 'in_review']))
-                    ->requiresConfirmation()
-                    ->action(function (ProfessionalProfile $record) {
-                        $record->update([
-                            'verification_status' => 'approved',
-                            'badge_active'        => true,
-                            'badge_issued_at'     => now(),
-                            'badge_issued_by'     => auth()->id(),
-                            'is_accepting_clients'=> true,
-                        ]);
-                        $record->user?->notify(new ProfessionalVerifiedNotification($record));
-                        Notification::make()->title('Professional approved')->success()->send();
-                    }),
-                Tables\Actions\Action::make('reject')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('danger')
-                    ->visible(fn (ProfessionalProfile $r) => in_array($r->verification_status, ['pending', 'in_review']))
-                    ->requiresConfirmation()
-                    ->form([
-                        Forms\Components\TextInput::make('rejection_reason')->required(),
-                    ])
-                    ->action(function (ProfessionalProfile $record, array $data) {
-                        $record->update([
-                            'verification_status' => 'rejected',
-                            'is_accepting_clients'=> false,
-                        ]);
-                        $record->user?->notify(new \App\Notifications\AdminMessageNotification(
-                            subject: 'Your Akilil verification was not approved',
-                            body: 'Reason: ' . $data['rejection_reason'],
-                        ));
-                        Notification::make()->title('Professional rejected')->warning()->send();
-                    }),
+                ...self::decisions(Tables\Actions\Action::class),
                 Tables\Actions\Action::make('revoke')
                     ->label('Revoke verification')
                     ->icon('heroicon-o-shield-exclamation')
@@ -193,6 +165,43 @@ class ProfessionalProfileResource extends Resource
             ]);
     }
 
+    /**
+     * Approve and decline, for the list and for the page of one person.
+     *
+     * @param  class-string<\Filament\Actions\MountableAction>  $action
+     */
+    public static function decisions(string $action): array
+    {
+        $attempt = function (callable $do, string $done): void {
+            try {
+                $do();
+                Notification::make()->title($done)->success()->send();
+            } catch (ValidationException $e) {
+                Notification::make()->title($e->getMessage())->danger()->send();
+            }
+        };
+
+        return [
+            $action::make('approve')
+                ->label(fn (ProfessionalProfile $record) => $record->verification_status === 'revoked' ? 'Restore' : 'Approve')
+                ->icon('heroicon-o-check-circle')
+                ->color('success')
+                ->visible(fn (ProfessionalProfile $record) => in_array($record->verification_status, ['in_review', 'revoked'], true))
+                ->requiresConfirmation()
+                ->modalDescription('Clients will be able to see and book them. Read their experience and open their papers first.')
+                ->action(fn (ProfessionalProfile $record) => $attempt(
+                    fn () => app(ProfessionalApplication::class)->approve($record, auth()->id()), 'Professional approved')),
+            $action::make('reject')
+                ->label('Decline')
+                ->icon('heroicon-o-x-circle')
+                ->color('danger')
+                ->visible(fn (ProfessionalProfile $record) => in_array($record->verification_status, ['pending', 'in_review'], true))
+                ->form([Forms\Components\Textarea::make('rejection_reason')->label('Reason (sent to them)')->required()->maxLength(500)])
+                ->action(fn (ProfessionalProfile $record, array $data) => $attempt(
+                    fn () => app(ProfessionalApplication::class)->decline($record, $data['rejection_reason']), 'Application declined')),
+        ];
+    }
+
     public static function getRelations(): array
     {
         return [ProfessionalProfileResource\RelationManagers\DocumentsRelationManager::class];
@@ -200,7 +209,7 @@ class ProfessionalProfileResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $n = ProfessionalProfile::whereIn('verification_status', ['pending', 'in_review'])->count();
+        $n = ProfessionalProfile::where('verification_status', 'in_review')->count();
 
         return $n > 0 ? (string) $n : null;
     }

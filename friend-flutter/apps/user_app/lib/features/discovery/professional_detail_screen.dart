@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../messaging/care_team.dart';
+import '../messaging/conversations_screen.dart';
 import '../groups/open_groups_strip.dart';
 
 import 'package:core/core.dart';
@@ -14,6 +16,7 @@ import '../../l10n/app_locale.dart';
 
 final _proDetailProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, String>((ref, id) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   final res = await dio.get<Map<String, dynamic>>('/professionals/$id');
   final body = res.data ?? const <String, dynamic>{};
@@ -101,7 +104,7 @@ class ProfessionalDetailScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: proAsync.when(
-          loading: () => const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+          loading: () => const FriendLoader(),
           error: (e, _) => Column(
             children: [
               const Padding(
@@ -206,6 +209,17 @@ class ProfessionalDetailScreen extends ConsumerWidget {
                               tr('Not taking new clients right now.'),
                               style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.textPrimary),
                             ),
+                          ),
+                        ],
+                        // Someone they have booked: they can write to them.
+                        if ((ref.watch(careTeamProvider).valueOrNull ?? const []).any((t) => t['user_id'] == data['user_id'])) ...[
+                          const SizedBox(height: 16),
+                          FriendGlowButton(
+                            label: trx('Send a message', 'መልእክት ይላኩ'),
+                            icon: Icons.chat_bubble_outline_rounded,
+                            secondary: true,
+                            expanded: true,
+                            onPressed: () => openConversationWith(context, ref, (data['user_id'] as num).toInt()),
                           ),
                         ],
                         if (bio.isNotEmpty) ...[

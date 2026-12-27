@@ -12,6 +12,7 @@ import '../core_data/seed_data.dart';
 
 final _journalProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   final res = await dio.get<Map<String, dynamic>>('/journal-entries');
   return ((res.data?['data'] as List?) ?? const [])
@@ -28,6 +29,7 @@ Future<void> _openEditor(BuildContext context, WidgetRef ref, String path) async
 
 final _moodWeekProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.keepFresh();
   final dio = ref.read(dioProvider);
   try {
     final res = await dio.get<Map<String, dynamic>>(

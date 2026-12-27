@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:core/core.dart';
+import '../shell/pro_stitch_chrome.dart';
 import 'app_lock_controller.dart';
 import 'auth_controller.dart';
 
@@ -17,34 +18,22 @@ class AppLockScreen extends ConsumerStatefulWidget {
   ConsumerState<AppLockScreen> createState() => _AppLockScreenState();
 }
 
-class _AppLockScreenState extends ConsumerState<AppLockScreen>
-    with SingleTickerProviderStateMixin {
+class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   final _passCtrl = TextEditingController();
   bool _showPassword = false;
   bool _obscure = true;
   bool _busy = false;
   String? _error;
 
-  late final AnimationController _pulse;
-  late final Animation<double> _scale;
-
   @override
   void initState() {
     super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    )..repeat(reverse: true);
-    _scale = Tween<double>(begin: 1.0, end: 1.08).animate(
-      CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
-    );
     // Auto-prompt biometrics on show.
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _tryBiometrics(); });
   }
 
   @override
   void dispose() {
-    _pulse.dispose();
     _passCtrl.dispose();
     super.dispose();
   }
@@ -93,23 +82,18 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
     final lock = ref.read(appLockProvider.notifier);
     final theme = Theme.of(context);
     final user = ref.watch(currentUserProvider);
-    final name = user?.name.trim().split(' ').first ?? '';
+    final name = proShortName(user?.name ?? '');
     final showPassword = _showPassword || !lock.biometricsAvailable;
 
     return Scaffold(
       backgroundColor: FriendColors.background,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
+      body: FriendSceneLock(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: AkililMark(size: 44)),
-                  const SizedBox(height: 24),
+                  const Center(child: AkililBuddy(size: 104, mood: BuddyMood.wave)),
+                  const SizedBox(height: 16),
                   Text(
                     name.isEmpty ? tr('Welcome back') : trx('Welcome back, $name', 'እንኳን ደህና ተመለሱ፣ $name'),
                     textAlign: TextAlign.center,
@@ -121,31 +105,22 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(color: FriendColors.textSecondary),
                   ),
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 24),
                   if (!showPassword) ...[
                     Center(
-                      child: ScaleTransition(
-                        scale: _scale,
-                        child: Semantics(
-                          button: true,
-                          label: tr('Tap to use Face ID or Fingerprint'),
-                          child: Material(
-                            color: FriendColors.surface,
-                            shape: const CircleBorder(side: BorderSide(color: FriendColors.border)),
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: _busy ? null : _tryBiometrics,
-                              child: SizedBox(
-                                width: 88,
-                                height: 88,
-                                child: _busy
-                                    ? const Center(
-                                        child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
-                                      )
-                                    : const Icon(Icons.fingerprint_rounded, size: 44, color: FriendColors.primary),
-                              ),
-                            ),
-                          ),
+                      child: FriendChunky(
+                        semanticLabel: tr('Tap to use Face ID or Fingerprint'),
+                        onTap: _busy ? null : _tryBiometrics,
+                        raised: true,
+                        radius: 30,
+                        lip: 6,
+                        color: FriendColors.primary,
+                        border: null,
+                        child: SizedBox.square(
+                          dimension: 96,
+                          child: _busy
+                              ? const Center(child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))
+                              : const Icon(Icons.fingerprint_rounded, size: 56, color: Colors.white),
                         ),
                       ),
                     ),
@@ -196,7 +171,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                       ),
                     ],
                   ],
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 24),
                   TextButton(
                     style: TextButton.styleFrom(foregroundColor: FriendColors.textSecondary),
                     onPressed: () async {
@@ -209,9 +184,6 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
       ),
     );
   }

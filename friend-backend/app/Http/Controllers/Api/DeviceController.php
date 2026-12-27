@@ -13,12 +13,15 @@ class DeviceController extends Controller
     /**
      * POST /api/device-tokens
      * Flutter apps register their FCM/APNs token on login + on token rotation.
-     * Task 10 wires the actual push fan-out via Notification::send().
      */
     public function store(StoreDeviceRequest $request): JsonResponse
     {
         $user = $request->user();
         $payload = $request->validated();
+
+        // A phone belongs to whoever is signed in on it now. Without this, the
+        // previous person's notices would keep showing on a shared phone.
+        Device::where('push_token', $payload['push_token'])->where('user_id', '!=', $user->id)->delete();
 
         $device = Device::updateOrCreate(
             ['user_id' => $user->id, 'push_token' => $payload['push_token']],
