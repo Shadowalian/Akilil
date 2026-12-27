@@ -2,7 +2,6 @@ import 'package:friend_user/l10n/tr.dart';
 import 'package:core/core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'safety_plan_store.dart';
 
@@ -163,7 +162,7 @@ class SafetyPlanScreen extends ConsumerWidget {
                             IconButton(
                               tooltip: tr('Call'),
                               icon: const Icon(Icons.call_rounded, color: FriendColors.primary),
-                              onPressed: () => launchUrl(Uri.parse('tel:${p.phone}')),
+                              onPressed: () => callNumber(context, p.phone),
                             ),
                           IconButton(
                             tooltip: tr('Remove'),

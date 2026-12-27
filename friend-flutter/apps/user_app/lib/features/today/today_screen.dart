@@ -391,7 +391,7 @@ class _NextSessionHero extends ConsumerWidget {
     final theme = Theme.of(context);
     return nextAppt.when(
       loading: () => const _CardSpinner(),
-      error: (e, st) => _QuietNote(message: s.couldntLoadPros),
+      error: (e, st) => _QuietNote(message: trx("Couldn't load your sessions. Pull down to try again.", 'ቀጠሮዎችዎን መጫን አልተቻለም። እንደገና ለመሞከር ወደ ታች ይጎትቱ።')),
       data: (appt) {
         if (appt == null) return const _NoSessionPanel();
 

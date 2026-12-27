@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:core/core.dart';
+import 'package:dio/dio.dart';
 
 import '../auth/auth_controller.dart';
 import '../shell/pro_stitch_chrome.dart';
@@ -46,7 +47,9 @@ final _clientDossierProvider = FutureProvider.autoDispose
       final res = await dio.get<Map<String, dynamic>>('/appointments/$id/notes');
       notesByAppt[id] =
           ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
-    } catch (_) {
+    } on DioException catch (e) {
+      // Offline is not the same as "no notes".
+      if (e.response == null) rethrow;
       notesByAppt[id] = const [];
     }
   }

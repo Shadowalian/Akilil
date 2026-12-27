@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:friend_professional/l10n/tr.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:core/core.dart';
 
@@ -35,11 +34,6 @@ class ProSosButton extends StatelessWidget {
 
   final bool compact;
 
-  static Future<void> _call(String number) async {
-    final uri = Uri.parse('tel:$number');
-    if (await canLaunchUrl(uri)) await launchUrl(uri);
-  }
-
   void _showCrisisSheet(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
@@ -57,7 +51,7 @@ class ProSosButton extends StatelessWidget {
                   minimumSize: const Size(0, 40),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
-                onPressed: () => _call(number),
+                onPressed: () => callNumber(ctx, number),
                 child: Text(tr('Call')),
               ),
             );
@@ -175,12 +169,16 @@ class ProStitchDossierHeader extends StatelessWidget {
               FriendBackButton(onPressed: onBack),
               const SizedBox(width: 4),
               Expanded(
-                child: Column(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(tr('Client record'), style: theme.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(Icons.lock_outline_rounded, size: 12, color: FriendColors.textMuted),
                         const SizedBox(width: 4),
@@ -188,6 +186,7 @@ class ProStitchDossierHeader extends StatelessWidget {
                       ],
                     ),
                   ],
+                  ),
                 ),
               ),
               const ProSosButton(compact: true),

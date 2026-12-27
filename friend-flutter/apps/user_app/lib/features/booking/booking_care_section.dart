@@ -72,6 +72,7 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
   List<Map<String, dynamic>> _dependents = const [];
   List<Map<String, dynamic>> _recipes = const [];
   bool _loading = true;
+  bool _failed = false;
 
   Map<String, dynamic> get _pro => widget.professional;
   List<String> get _formats =>
@@ -112,6 +113,7 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
     await null;
     if (!mounted) return;
     final dio = ref.read(dioProvider);
+    _failed = false;
     try {
       if (_offersMinors || _formats.contains('family')) {
         final res = await dio.get<Map<String, dynamic>>('/dependents');
@@ -129,7 +131,8 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
         if (_recipes.length == 1) _recipeId = (_recipes.first['id'] as num).toInt();
       }
     } catch (_) {
-      // Leave the lists empty; the section explains what is missing.
+      // Never "add a child" or "no recipe" when we simply could not look.
+      _failed = true;
     }
     if (!mounted) return;
     setState(() => _loading = false);
@@ -162,10 +165,13 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
 
   String? get _problem {
     if (_loading) return tr('Loading…');
+    if (_failed && (_requiresRecipe || _format == 'minor')) {
+      return trx("Couldn't load everything. Try again.", 'ሁሉንም መጫን አልተቻለም። እንደገና ይሞክሩ።');
+    }
     if (_format == 'minor' && _dependent == null) return tr('Choose which child this session is for.');
-    if (_format == 'couples' && _partnerName.text.trim().length < 2) return "Add your partner's name.";
+    if (_format == 'couples' && _partnerName.text.trim().length < 2) return trx("Add your partner's name.", 'የአጋርዎን ስም ያስገቡ።');
     if (_format == 'couples' && _partnerEmail.text.trim().isNotEmpty && !_partnerEmail.text.contains('@')) {
-      return "Check your partner's email address.";
+      return trx("Check your partner's email address.", 'የአጋርዎን ኢሜይል ያረጋግጡ።');
     }
     if (_requiresRecipe && _recipes.isEmpty) return tr('This chef has not published a recipe yet.');
     if (_requiresRecipe && _recipeId == null) return tr('Choose what you will cook.');
@@ -253,6 +259,17 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
         if (!_loading && _problem != null) ...[
           const SizedBox(height: 10),
           Text(_problem!, style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.warning)),
+          if (_failed)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () {
+                  setState(() => _loading = true);
+                  _load();
+                },
+                child: Text(tr('Try again')),
+              ),
+            ),
         ],
         const SizedBox(height: FriendLayout.sectionGap),
       ],
@@ -261,6 +278,7 @@ class _BookingCareSectionState extends ConsumerState<BookingCareSection> {
 
   Widget _childPicker(ThemeData theme, {required bool required}) {
     if (_loading) return const LinearProgressIndicator(minHeight: 2);
+    if (_failed) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

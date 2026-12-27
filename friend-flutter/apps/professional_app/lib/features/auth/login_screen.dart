@@ -131,7 +131,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Column(
           children: [
             const FriendSceneHeader(
-              bar: Row(children: [ProWordmark(onSky: true), Spacer(), ProLanguageSwitch()]),
+              bar: Row(children: [
+                Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: ProWordmark(onSky: true))),
+                SizedBox(width: 8),
+                ProLanguageSwitch(),
+              ]),
             ),
             Expanded(
               child: SingleChildScrollView(

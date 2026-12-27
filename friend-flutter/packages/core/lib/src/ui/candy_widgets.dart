@@ -806,7 +806,9 @@ class FriendEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
-      child: Padding(
+      // Scrolls only where it does not fit: a small phone with large text.
+      child: SingleChildScrollView(
+        primary: false,
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 340),

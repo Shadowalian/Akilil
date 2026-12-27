@@ -39,6 +39,7 @@ export 'src/realtime/reverb_client.dart';
 export 'src/state/keep_fresh.dart';
 export 'src/messaging/message_inbox.dart';
 export 'src/util/money.dart';
+export 'src/util/open_outside.dart';
 export 'src/util/local_time.dart';
 export 'src/live/live_models.dart';
 export 'src/live/live_feed_controller.dart';

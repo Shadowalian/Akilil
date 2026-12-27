@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 
 import 'package:core/core.dart';
 
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/language.dart';
 import '../studio/studio_screens.dart';
@@ -168,7 +167,7 @@ class ProfileScreen extends ConsumerWidget {
                   icon: Icons.mail_rounded,
                   title: tr('Support'), color: FriendColors.aqua,
                   subtitle: 'help@akilil.app',
-                  onTap: () => launchUrl(Uri.parse('mailto:help@akilil.app')),
+                  onTap: () => openOutside(context, Uri.parse('mailto:help@akilil.app'), shown: 'help@akilil.app'),
                 ),
               ]),
               FriendListGroup(

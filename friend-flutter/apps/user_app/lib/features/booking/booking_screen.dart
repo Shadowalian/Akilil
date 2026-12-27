@@ -27,12 +27,20 @@ enum _SessionMode { chat, voice, video }
 
 /// C08 — Book a session (mode, calendar, slots, wallet, confirm).
 class BookingScreen extends ConsumerStatefulWidget {
-  const BookingScreen({super.key, required this.proId});
+  const BookingScreen({super.key, required this.proId, this.at});
   final String proId;
+
+  /// The time tapped on the professional's page, if any.
+  final String? at;
 
   @override
   ConsumerState<BookingScreen> createState() => _BookingScreenState();
 }
+
+/// How many days the strip shows, starting today.
+const _bookingDays = 21;
+
+String _dayKey(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
 
 class _ProSummary {
   const _ProSummary({
@@ -86,7 +94,9 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   String? _proLoadError;
   bool _proLoading = true;
 
-  List<Map<String, dynamic>> _daySlots = const [];
+  Map<String, List<Map<String, dynamic>>> _slotsByDay = const {};
+  List<Map<String, dynamic>> get _daySlots => _slotsByDay[_dayKey(_selectedDate)] ?? const [];
+  bool _slotsFailed = false;
   bool _slotsLoading = false;
 
   @override
@@ -138,7 +148,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         final endM = 10 * 60 + minutes;
         _end = TimeOfDay(hour: endM ~/ 60, minute: endM % 60);
       });
-      await _loadSlotsForSelectedDay();
+      await _loadSlots(prefer: widget.at);
     } on DioException {
       if (!mounted) return;
       setState(() {
@@ -148,44 +158,64 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     }
   }
 
-  Future<void> _loadSlotsForSelectedDay() async {
+  /// Open times for the whole strip in one go, so days without any can be
+  /// greyed out instead of being tried one by one.
+  Future<void> _loadSlots({String? prefer}) async {
     setState(() {
       _slotsLoading = true;
+      _slotsFailed = false;
       _selectedSlotUtc = null;
     });
     try {
-      final dio = ref.read(dioProvider);
-      final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
-      final duration = _pro?.sessionMinutes ?? 50;
-      final res = await dio.get<Map<String, dynamic>>(
+      final today = localToday();
+      final res = await ref.read(dioProvider).get<Map<String, dynamic>>(
         '/professionals/${widget.proId}/available-slots',
         queryParameters: {
-          'date': dateStr,
+          'date': DateFormat('yyyy-MM-dd').format(today),
           // Ask for this phone's day, so times line up with its clock.
-          'timezone': tzOffsetFor(_selectedDate),
-          'duration_minutes': duration,
+          'timezone': tzOffsetFor(today),
+          'duration_minutes': _pro?.sessionMinutes ?? 50,
+          'days': _bookingDays,
         },
       );
-      final slots = ((res.data?['slots'] as List?) ?? const [])
-          .cast<Map<String, dynamic>>();
-      if (!mounted) return;
-      setState(() {
-        _daySlots = slots;
-        _slotsLoading = false;
-      });
-      if (slots.isNotEmpty) {
-        _applySlot(slots.first);
-      } else {
-        _applyPlaceholderTimes();
+      final byDay = <String, List<Map<String, dynamic>>>{};
+      for (final day in (res.data?['days'] as List?) ?? const []) {
+        for (final slot in ((day as Map)['slots'] as List).cast<Map<String, dynamic>>()) {
+          final at = DateTime.tryParse('${slot['start_at']}')?.toLocal();
+          if (at != null) (byDay[_dayKey(at)] ??= []).add(slot);
+        }
       }
+      if (!mounted) return;
+      final wanted = DateTime.tryParse(prefer ?? '')?.toLocal();
+      setState(() {
+        _slotsByDay = byDay;
+        _slotsLoading = false;
+        if (wanted != null && byDay.containsKey(_dayKey(wanted))) {
+          _selectedDate = DateTime(wanted.year, wanted.month, wanted.day);
+        } else if (_daySlots.isEmpty && byDay.isNotEmpty) {
+          // Open on the first day that has a free time.
+          _selectedDate = DateTime.parse((byDay.keys.toList()..sort()).first);
+        }
+      });
+      _pickFirstTime(prefer: wanted);
     } on DioException {
       if (!mounted) return;
       setState(() {
         _slotsLoading = false;
-        _daySlots = const [];
+        _slotsFailed = true;
       });
       _applyPlaceholderTimes();
     }
+  }
+
+  /// The time asked for if it is still free, else the first of the day.
+  void _pickFirstTime({DateTime? prefer}) {
+    final slots = _daySlots;
+    if (slots.isEmpty) return _applyPlaceholderTimes();
+    _applySlot(slots.firstWhere(
+      (s) => prefer != null && (DateTime.tryParse('${s['start_at']}')?.isAtSameMomentAs(prefer) ?? false),
+      orElse: () => slots.first,
+    ));
   }
 
   void _applyPlaceholderTimes() {
@@ -290,6 +320,8 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(apiErrorMessage(data, tr('Booking failed.')))),
       );
+      // Someone else may have just taken this time: show what is free now.
+      if (e.response?.statusCode == 409 || e.response?.statusCode == 422) unawaited(_loadSlots(prefer: scheduledAt));
     } finally {
       if (mounted) setState(() => _busy = false);
       if (mounted && paid) unawaited(_book());
@@ -383,7 +415,21 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
               ),
             ),
             Expanded(
-              child: FriendContentWidth(
+              child: _proLoadError != null
+                  ? FriendEmptyState(
+                      icon: Icons.cloud_off_outlined,
+                      title: _proLoadError!,
+                      message: tr('Check your connection and try again.'),
+                      ctaLabel: tr('Try again'),
+                      onCta: () {
+                        setState(() {
+                          _proLoading = true;
+                          _proLoadError = null;
+                        });
+                        _loadProfessional();
+                      },
+                    )
+                  : FriendContentWidth(
                 child: ListView(
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(FriendLayout.horizontal, 20, FriendLayout.horizontal, 32),
@@ -393,8 +439,6 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                         padding: EdgeInsets.symmetric(vertical: 32),
                         child: FriendLoader(),
                       )
-                    else if (_proLoadError != null)
-                      Text(_proLoadError!, style: theme.textTheme.bodyMedium?.copyWith(color: FriendColors.error))
                     else if (pro != null)
                       _ProHeader(pro: pro, minutes: pro.sessionMinutes),
                     const SizedBox(height: FriendLayout.sectionGap),
@@ -421,8 +465,9 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                           _selectedDate = d;
                           _selectedSlotUtc = null;
                         });
-                        _loadSlotsForSelectedDay();
+                        _pickFirstTime();
                       },
+                      isClosed: (d) => !_slotsLoading && !_slotsFailed && !_slotsByDay.containsKey(_dayKey(d)),
                     ),
                     const SizedBox(height: 24),
                     Row(
@@ -436,6 +481,18 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                         padding: EdgeInsets.all(16),
                         child: FriendLoader(),
                       )
+                    else if (_slotsFailed)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              trx("Couldn't load the open times.", 'ክፍት ሰዓቶችን መጫን አልተቻለም።'),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                          TextButton(onPressed: _loadSlots, child: Text(tr('Try again'))),
+                        ],
+                      )
                     else if (_daySlots.isEmpty)
                       Container(
                         padding: const EdgeInsets.all(16),
@@ -444,7 +501,10 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                           borderRadius: BorderRadius.circular(FriendRadii.medium),
                         ),
                         child: Text(
-                          tr('No open times on this day. Try another date.'),
+                          _slotsByDay.isEmpty
+                              ? trx('No open times in the next three weeks. Try another professional.',
+                                  'በሚቀጥሉት ሦስት ሳምንታት ክፍት ሰዓት የለም። ሌላ ባለሙያ ይሞክሩ።')
+                              : tr('No open times on this day. Try another date.'),
                           style: theme.textTheme.bodySmall,
                         ),
                       )
@@ -662,10 +722,13 @@ class FriendPhqOptionWithIcon extends StatelessWidget {
 
 /// The next three weeks, starting today.
 class _DayStrip extends StatefulWidget {
-  const _DayStrip({required this.selected, required this.onChanged});
+  const _DayStrip({required this.selected, required this.onChanged, required this.isClosed});
 
   final DateTime selected;
   final ValueChanged<DateTime> onChanged;
+
+  /// No free time that day.
+  final bool Function(DateTime day) isClosed;
 
   @override
   State<_DayStrip> createState() => _DayStripState();
@@ -677,7 +740,7 @@ class _DayStripState extends State<_DayStrip> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final days = List.generate(21, (i) => _today.add(Duration(days: i)));
+    final days = List.generate(_bookingDays, (i) => DateTime(_today.year, _today.month, _today.day + i));
     return SizedBox(
       height: 72,
       child: ListView.separated(
@@ -688,16 +751,17 @@ class _DayStripState extends State<_DayStrip> {
         itemBuilder: (context, i) {
           final d = days[i];
           final sel = DateUtils.isSameDay(d, widget.selected);
+          final closed = widget.isClosed(d);
           return Semantics(
             selected: sel,
             button: true,
-            label: trDate('EEEE d MMMM', d),
+            label: '${trDate('EEEE d MMMM', d)}${closed ? trx(', no open times', '፣ ክፍት ሰዓት የለም') : ''}',
             excludeSemantics: true,
             child: Material(
-              color: sel ? FriendColors.selected : FriendColors.surface,
+              color: sel ? FriendColors.selected : (closed ? FriendColors.recessed : FriendColors.surface),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(FriendRadii.medium),
-                side: BorderSide(color: sel ? FriendColors.selected : FriendColors.border),
+                side: BorderSide(color: sel ? FriendColors.selected : (closed ? FriendColors.recessed : FriendColors.border)),
               ),
               child: InkWell(
                 onTap: () => widget.onChanged(d),
@@ -717,7 +781,7 @@ class _DayStripState extends State<_DayStrip> {
                       Text(
                         '${d.day}',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: sel ? Colors.white : FriendColors.textPrimary,
+                          color: sel ? Colors.white : (closed ? FriendColors.textMuted : FriendColors.textPrimary),
                           fontFeatures: friendTabular,
                         ),
                       ),

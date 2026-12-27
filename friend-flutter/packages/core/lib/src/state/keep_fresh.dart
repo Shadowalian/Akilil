@@ -16,6 +16,9 @@ class Freshness {
   static const staleAfter = Duration(minutes: 2);
 
   final _kept = <_Kept>{};
+
+  /// Goes up shortly after something was saved from this phone.
+  final saved = ValueNotifier<int>(0);
   AppLifecycleListener? _life;
   Timer? _soon;
 
@@ -39,7 +42,10 @@ class Freshness {
   void changed() {
     final at = DateTime.now();
     _soon?.cancel();
-    _soon = Timer(const Duration(milliseconds: 400), () => refresh(olderThan: DateTime.now().difference(at)));
+    _soon = Timer(const Duration(milliseconds: 400), () {
+      refresh(olderThan: DateTime.now().difference(at));
+      saved.value++;
+    });
   }
 
   /// Another person may sign in on this phone: keep nothing.

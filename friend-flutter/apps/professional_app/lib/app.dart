@@ -69,7 +69,8 @@ class FriendProApp extends ConsumerWidget {
               child: ServerConnectionBanner(
                 child: SessionReminderHost(
                   signedIn: ref.watch(authControllerProvider.select((c) => c.isAuthenticated == true)),
-                  inCall: () => CallDevice.active || _inCallPath.hasMatch(router.routerDelegate.currentConfiguration.uri.path),
+                  inCall: () => inCallPage(router),
+                  moves: router.routerDelegate,
                   load: () => _upcomingSessions(ref),
                   onJoin: (id) => _joinSession(router, id),
                   registerDevice: (device) => ref.read(dioProvider).post<void>('/device-tokens', data: device),
@@ -84,6 +85,14 @@ class FriendProApp extends ConsumerWidget {
     );
   }
 }
+
+/// The page on top. `uri` alone would name the page *under* a pushed one.
+String pageOnTop(GoRouter router) {
+  final pages = router.routerDelegate.currentConfiguration;
+  return pages.isEmpty ? '' : pages.last.matchedLocation;
+}
+
+bool inCallPage(GoRouter router) => CallDevice.active || _inCallPath.hasMatch(pageOnTop(router));
 
 /// Pages where a call fills the screen.
 final _inCallPath = RegExp(
@@ -106,7 +115,7 @@ Future<List<UpcomingSession>> _upcomingSessions(WidgetRef ref) async {
 
 /// Where a tapped notification leads.
 void _openNotice(WidgetRef ref, GoRouter router, Map<String, dynamic> data) {
-  if (CallDevice.active) return;
+  if (inCallPage(router)) return;
   final auth = ref.read(authControllerProvider);
   if (auth.mustApply) {
     // Probably the decision on their application; the router does the rest.
@@ -121,7 +130,7 @@ void _openNotice(WidgetRef ref, GoRouter router, Map<String, dynamic> data) {
     'professional_verified' || 'admin_message' => '/',
     _ => '/sessions',
   };
-  if (router.routerDelegate.currentConfiguration.uri.path == path) return;
+  if (pageOnTop(router) == path) return;
   // Calls and chats open over the page you are on; the rest is a place in the
   // tabs. (Pushing a tab page over a full-screen one would build the tabs twice.)
   RegExp(r'^/(messages/\d|sessions/\d+/host)').hasMatch(path) ? router.push(path) : router.go(path);
@@ -129,9 +138,9 @@ void _openNotice(WidgetRef ref, GoRouter router, Map<String, dynamic> data) {
 
 void _joinSession(GoRouter router, int id) {
   // Never open a second room on top of a running call.
-  if (CallDevice.active) return;
+  if (inCallPage(router)) return;
   final path = '/sessions/$id/host';
-  if (router.routerDelegate.currentConfiguration.uri.path != path) router.push(path);
+  if (pageOnTop(router) != path) router.push(path);
 }
 
 /// Observes lifecycle events to auto-lock the therapist app when it goes
@@ -165,13 +174,7 @@ class _AppLockWrapperState extends ConsumerState<_AppLockWrapper>
 
     final lock = ref.read(appLockProvider.notifier);
     // Hosting a session or a live stream is not leaving Akilil.
-    final location = ref
-        .read(routerProvider)
-        .routerDelegate
-        .currentConfiguration
-        .uri
-        .path;
-    if (CallDevice.active || _inCallPath.hasMatch(location)) {
+    if (inCallPage(ref.read(routerProvider))) {
       lock.cancelPending();
       return;
     }

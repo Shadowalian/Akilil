@@ -13,7 +13,7 @@ Widget buildJitsiWebFrame(String url) {
     ui_web.platformViewRegistry.registerViewFactory(viewType, (int _) {
       final frame = web.HTMLIFrameElement()
         ..src = url
-        ..allow = 'camera; microphone; display-capture; autoplay; fullscreen; clipboard-write'
+        ..allow = 'camera; microphone; display-capture; autoplay; fullscreen; clipboard-write; screen-wake-lock'
         ..allowFullscreen = true;
       frame.style
         ..border = '0'

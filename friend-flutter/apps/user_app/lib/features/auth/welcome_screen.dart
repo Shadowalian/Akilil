@@ -54,8 +54,14 @@ class WelcomeScreen extends ConsumerWidget {
                                 children: [
                                   Row(
                                     children: [
-                                      BrandAssets.logo(size: 30, onSky: true),
-                                      const Spacer(),
+                                      Expanded(
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: BrandAssets.logo(size: 30, onSky: true),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
                                       const LanguageToggle(compact: true),
                                     ],
                                   ),

@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:friend_user/features/assessments/screenings.dart';
 import 'package:friend_user/features/assessments/symptom_tracker_screen.dart';
+import 'package:friend_user/features/booking/booking_screen.dart';
 import 'package:friend_user/features/booking/rate_session.dart';
 import 'package:friend_user/features/community/community_feed_screen.dart';
 import 'package:friend_user/features/goals_habits/goals_habits_screen.dart';
@@ -210,5 +211,38 @@ void main() {
     await _settle(tester);
     expect(known, isTrue);
     expect(booked, isTrue);
+  });
+
+  Map<String, Object?> pro() => {
+        'id': 1, 'user_id': 9, 'display_name': 'Dr. Selam', 'session_duration_minutes': 45, 'hourly_rate_cents': 0,
+        'care_formats': ['individual'], 'age_groups': ['adults'], 'category': {'name': 'Psychiatry', 'slug': 'psychiatry'},
+      };
+
+  testWidgets('booking opens on the first free day, or on the time that was tapped', (tester) async {
+    final day = DateTime.now().add(const Duration(days: 3));
+    DateTime at(int h) => DateTime(day.year, day.month, day.day, h);
+    final server = _Server((o) => o.path.endsWith('available-slots')
+        ? (200, {
+            'slots': [],
+            'days': [
+              {'date': 'x', 'slots': [for (final h in [9, 14]) {'start_at': at(h).toUtc().toIso8601String(), 'duration_minutes': 45}]},
+            ],
+          })
+        : (200, pro()));
+    await _open(tester, server, const BookingScreen(proId: '1'), height: 1800);
+    expect(find.text('9:00 AM'), findsOneWidget);
+    expect(find.text('2:00 PM'), findsOneWidget);
+    expect(find.textContaining('9:00 AM'), findsNWidgets(2)); // the chip and the summary
+
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, server, BookingScreen(proId: '1', at: at(14).toUtc().toIso8601String()), height: 1800);
+    expect(find.textContaining('2:00 PM'), findsNWidgets(2));
+  });
+
+  testWidgets('open times that did not load are not called "no open times"', (tester) async {
+    final server = _Server((o) => o.path.endsWith('available-slots') ? (500, {'message': 'x'}) : (200, pro()));
+    await _open(tester, server, const BookingScreen(proId: '1'), height: 1800);
+    expect(find.textContaining('No open times'), findsNothing);
+    expect(find.text('Try again'), findsOneWidget);
   });
 }

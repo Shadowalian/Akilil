@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../state/keep_fresh.dart';
 import '../theme/design_tokens.dart';
 import '../util/i18n.dart';
 import '../util/local_time.dart';
@@ -16,6 +17,7 @@ class SessionReminderHost extends StatefulWidget {
     super.key,
     required this.signedIn,
     required this.inCall,
+    this.moves,
     required this.load,
     required this.onJoin,
     this.registerDevice,
@@ -33,6 +35,10 @@ class SessionReminderHost extends StatefulWidget {
 
   /// On the call screen already.
   final bool Function() inCall;
+
+  /// Speaks up when another page opens, so the strip goes away as soon as the
+  /// call is on screen.
+  final Listenable? moves;
   final Future<List<UpcomingSession>> Function() load;
   final void Function(int sessionId) onJoin;
   final Widget child;
@@ -46,19 +52,42 @@ class _SessionReminderHostState extends State<SessionReminderHost> with WidgetsB
   List<UpcomingSession> _sessions = const [];
   final _dismissed = <int>{};
   var _loading = false;
+  var _again = false;
   var _late = false;
   var _ticks = 0;
+
+  /// What the last answer said, to notice when the other side accepts, moves
+  /// or ends a session.
+  String? _seen;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // A session just ended or booked here, or a notice about one: look now,
+    // not at the next minute.
+    Freshness.instance.saved.addListener(_lookNow);
+    PushNotices.instance.arrived.addListener(_lookNow);
+    widget.moves?.addListener(_moved);
     if (widget.signedIn) _begin();
+  }
+
+  /// After the frame: pages also change while one is being drawn.
+  void _moved() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _sessions.isNotEmpty) setState(() {});
+  });
+
+  void _lookNow() {
+    if (mounted && widget.signedIn) _refresh();
   }
 
   @override
   void didUpdateWidget(SessionReminderHost old) {
     super.didUpdateWidget(old);
+    if (widget.moves != old.moves) {
+      old.moves?.removeListener(_moved);
+      widget.moves?.addListener(_moved);
+    }
     if (widget.signedIn == old.signedIn) return;
     widget.signedIn ? _begin() : _stop();
   }
@@ -66,6 +95,9 @@ class _SessionReminderHostState extends State<SessionReminderHost> with WidgetsB
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    Freshness.instance.saved.removeListener(_lookNow);
+    PushNotices.instance.arrived.removeListener(_lookNow);
+    widget.moves?.removeListener(_moved);
     _timer?.cancel();
     SessionReminders.instance.onJoin = null;
     super.dispose();
@@ -92,9 +124,10 @@ class _SessionReminderHostState extends State<SessionReminderHost> with WidgetsB
       );
     }
     _timer?.cancel();
-    // Every 15 s look at the clock; every minute ask the server.
+    // Every 15 s look at the clock; every minute ask the server. Twice as
+    // often where no notice can reach us (browser, notifications off).
     _timer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (++_ticks % 4 == 0) _refresh();
+      if (++_ticks % (PushNotices.instance.active ? 4 : 2) == 0) _refresh();
       if (mounted && _sessions.isNotEmpty) setState(() {});
     });
     _refresh();
@@ -103,6 +136,7 @@ class _SessionReminderHostState extends State<SessionReminderHost> with WidgetsB
   void _stop() {
     _timer?.cancel();
     _sessions = const [];
+    _seen = null;
     _dismissed.clear();
     PushNotices.instance.stop();
     SessionReminders.instance.onJoin = null;
@@ -111,12 +145,21 @@ class _SessionReminderHostState extends State<SessionReminderHost> with WidgetsB
 
   Future<void> _refresh() async {
     final life = WidgetsBinding.instance.lifecycleState;
-    if (_loading || (life != null && life != AppLifecycleState.resumed)) return;
+    if (life != null && life != AppLifecycleState.resumed) return;
+    if (_loading) {
+      _again = true;
+      return;
+    }
     _loading = true;
     try {
       final list = await widget.load();
       if (!mounted || !widget.signedIn) return;
       setState(() => _sessions = list);
+      final seen = [for (final s in list) '${s.id} ${s.status} ${s.startsAt}'].join('|');
+      final news = _seen != null && _seen != seen;
+      _seen = seen;
+      // The pages must say the same as the strip above them.
+      if (news) Freshness.instance.refresh();
       // The server reminds a phone it can reach; doing both would ring twice.
       await SessionReminders.instance.sync(PushNotices.instance.active ? const [] : list);
       final late = SessionReminders.instance.mayBeLate;
@@ -125,6 +168,10 @@ class _SessionReminderHostState extends State<SessionReminderHost> with WidgetsB
       // Offline: keep what is planned.
     } finally {
       _loading = false;
+      if (_again) {
+        _again = false;
+        if (mounted && widget.signedIn) unawaited(_refresh());
+      }
     }
   }
 

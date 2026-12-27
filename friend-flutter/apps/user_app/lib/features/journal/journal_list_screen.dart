@@ -33,15 +33,11 @@ final _moodWeekProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
   ref.keepFresh();
   final dio = ref.read(dioProvider);
-  try {
-    final res = await dio.get<Map<String, dynamic>>(
-      '/mood-logs/analytics',
-      queryParameters: {'group_by': 'day', 'days': 14},
-    );
-    return res.data ?? const {};
-  } catch (_) {
-    return const {};
-  }
+  final res = await dio.get<Map<String, dynamic>>(
+    '/mood-logs/analytics',
+    queryParameters: {'group_by': 'day', 'days': 14},
+  );
+  return res.data ?? const {};
 });
 
 class JournalListScreen extends ConsumerWidget {
@@ -80,7 +76,17 @@ class JournalListScreen extends ConsumerWidget {
           const SizedBox(height: 20),
           moodWeek.when(
             loading: () => const SizedBox.shrink(),
-            error: (error, stackTrace) => const SizedBox.shrink(),
+            error: (error, stackTrace) => Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    trx("Couldn't load your mood trend.", 'የስሜት አዝማሚያዎን መጫን አልተቻለም።'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+                TextButton(onPressed: () => ref.invalidate(_moodWeekProvider), child: Text(tr('Try again'))),
+              ],
+            ),
             data: (data) => _ThisWeekMoodCard(
               data: data,
               strings: s,

@@ -2,7 +2,6 @@ import 'package:friend_user/l10n/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:core/core.dart';
 
@@ -22,29 +21,14 @@ class CrisisScreen extends ConsumerWidget {
     final type = resource['action_type'] as String;
     final target = resource['action_target'] as String;
 
-    try {
-      if (type == 'call') {
-        final uri = Uri.parse('tel:$target');
-        if (await canLaunchUrl(uri)) {
-          await launchUrl(uri);
-        }
-      } else if (type == 'sms') {
-        final body = resource['body'] as String? ?? '';
-        final uri = Uri.parse('sms:$target?body=$body');
-        if (await canLaunchUrl(uri)) {
-          await launchUrl(uri);
-        }
-      } else if (type == 'url') {
-        final uri = Uri.parse(target);
-        if (await canLaunchUrl(uri)) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
-        }
-      }
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(trx('Contact: $target', 'ይደውሉ፦ $target'))),
-      );
+    switch (type) {
+      case 'call':
+        await callNumber(context, target);
+      case 'sms':
+        final body = Uri.encodeComponent(resource['body'] as String? ?? '');
+        await openOutside(context, Uri.parse('sms:$target?body=$body'), shown: target);
+      default:
+        await openOutside(context, Uri.parse(target), shown: target);
     }
   }
 

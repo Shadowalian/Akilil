@@ -18,6 +18,7 @@ class UpcomingSession {
     required this.opensAt,
     required this.closesAt,
     this.withName = '',
+    this.status = '',
   });
 
   /// From an appointment in the API, or null when it cannot be joined
@@ -36,6 +37,7 @@ class UpcomingSession {
       opensAt: DateTime.tryParse('${a['join_opens_at']}')?.toUtc() ?? start.subtract(const Duration(minutes: 15)),
       closesAt: DateTime.tryParse('${a['join_closes_at']}')?.toUtc() ?? start.add(Duration(minutes: minutes + 15)),
       withName: person is Map ? '${person['name'] ?? ''}' : '',
+      status: '${a['status']}',
     );
   }
 
@@ -44,6 +46,7 @@ class UpcomingSession {
   final DateTime opensAt;
   final DateTime closesAt;
   final String withName;
+  final String status;
 
   bool isOpen(DateTime now) => !now.isBefore(opensAt) && now.isBefore(closesAt);
 }

@@ -52,6 +52,7 @@ final _proNextSlotsProvider = FutureProvider.autoDispose
                 ? tr('Tomorrow')
                 : trDate('EEE d MMM', local),
         timeLabel: trDate('h:mm a', local),
+        startAt: '${raw['start_at']}',
       ));
     }
   }
@@ -68,9 +69,10 @@ final _reviewsProvider = FutureProvider.autoDispose.family<List<Map<String, dyna
 });
 
 class _SlotChipLabel {
-  const _SlotChipLabel({required this.dayLabel, required this.timeLabel});
+  const _SlotChipLabel({required this.dayLabel, required this.timeLabel, required this.startAt});
   final String dayLabel;
   final String timeLabel;
+  final String startAt;
 }
 
 List<String> _labels(Object? raw) {
@@ -148,7 +150,8 @@ class ProfessionalDetailScreen extends ConsumerWidget {
             final verified = _isLicenseVerified(data);
             final city = (data['city'] as String?)?.trim();
             final priceMajor = (rateCents / 100).round();
-            void book() => context.push('/pros/$proId/book');
+            void book([String? at]) => context.push(
+                Uri(path: '/pros/$proId/book', queryParameters: at == null ? null : {'at': at}).toString());
 
             return Column(
               children: [
@@ -449,7 +452,9 @@ class _SlotStrip extends StatelessWidget {
   const _SlotStrip({required this.slots, this.onTap});
 
   final List<_SlotChipLabel> slots;
-  final VoidCallback? onTap;
+
+  /// Gets the start of the time that was tapped.
+  final ValueChanged<String>? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -470,7 +475,7 @@ class _SlotStrip extends StatelessWidget {
               side: const BorderSide(color: FriendColors.borderStrong),
             ),
             child: InkWell(
-              onTap: onTap,
+              onTap: onTap == null ? null : () => onTap!(slot.startAt),
               borderRadius: BorderRadius.circular(FriendRadii.medium),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),

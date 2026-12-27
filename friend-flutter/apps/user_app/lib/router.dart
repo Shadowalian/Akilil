@@ -183,7 +183,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 routes: [
                   GoRoute(
                     path: 'book', parentNavigatorKey: root,
-                    builder: (_, s) => BookingScreen(proId: s.pathParameters['id']!),
+                    builder: (_, s) => BookingScreen(proId: s.pathParameters['id']!, at: s.uri.queryParameters['at']),
                   ),
                 ],
               ),

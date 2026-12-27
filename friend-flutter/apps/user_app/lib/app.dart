@@ -70,7 +70,8 @@ class FriendApp extends ConsumerWidget {
               child: ServerConnectionBanner(
                 child: SessionReminderHost(
                   signedIn: ref.watch(authControllerProvider.select((c) => c.isAuthenticated == true)),
-                  inCall: () => CallDevice.active || _inCallPath.hasMatch(router.routerDelegate.currentConfiguration.uri.path),
+                  inCall: () => inCallPage(router),
+                  moves: router.routerDelegate,
                   load: () => _upcomingSessions(ref),
                   onJoin: (id) => _joinSession(router, id),
                   registerDevice: (device) => ref.read(dioProvider).post<void>('/device-tokens', data: device),
@@ -85,6 +86,14 @@ class FriendApp extends ConsumerWidget {
     );
   }
 }
+
+/// The page on top. `uri` alone would name the page *under* a pushed one.
+String pageOnTop(GoRouter router) {
+  final pages = router.routerDelegate.currentConfiguration;
+  return pages.isEmpty ? '' : pages.last.matchedLocation;
+}
+
+bool inCallPage(GoRouter router) => CallDevice.active || _inCallPath.hasMatch(pageOnTop(router));
 
 /// Pages where a call fills the screen.
 final _inCallPath = RegExp(
@@ -109,13 +118,13 @@ Future<List<UpcomingSession>> _upcomingSessions(WidgetRef ref) async {
 /// tabs, so go there. (Pushing a tab page over a full-screen one would build
 /// the tabs twice.)
 void _show(GoRouter router, String path) {
-  if (router.routerDelegate.currentConfiguration.uri.path == path) return;
+  if (pageOnTop(router) == path) return;
   RegExp(r'^/(messages/\d|appointments/\d+/room)').hasMatch(path) ? router.push(path) : router.go(path);
 }
 
 /// Where a tapped notification leads.
 void _openNotice(GoRouter router, Map<String, dynamic> data) {
-  if (CallDevice.active) return;
+  if (inCallPage(router)) return;
   final id = data['appointment_id'];
   final path = switch (data['type']) {
     'reminder_10m' || 'session_started' when id != null => '/appointments/$id/room',
@@ -129,9 +138,9 @@ void _openNotice(GoRouter router, Map<String, dynamic> data) {
 
 void _joinSession(GoRouter router, int id) {
   // Never open a second room on top of a running call.
-  if (CallDevice.active) return;
+  if (inCallPage(router)) return;
   final path = '/appointments/$id/room';
-  if (router.routerDelegate.currentConfiguration.uri.path != path) router.push(path);
+  if (pageOnTop(router) != path) router.push(path);
 }
 
 /// Wraps the entire app. Observes lifecycle events to auto-lock the app when
@@ -167,13 +176,7 @@ class _AppLockWrapperState extends ConsumerState<_AppLockWrapper>
     final lock = ref.read(appLockProvider.notifier);
     // A video session or live room hands the screen to the camera, picture-
     // in-picture or a headset; that is not leaving Akilil.
-    final location = ref
-        .read(routerProvider)
-        .routerDelegate
-        .currentConfiguration
-        .uri
-        .path;
-    if (CallDevice.active || _inCallPath.hasMatch(location)) {
+    if (inCallPage(ref.read(routerProvider))) {
       lock.cancelPending();
       return;
     }

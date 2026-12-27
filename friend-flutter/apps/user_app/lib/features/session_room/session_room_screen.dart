@@ -72,7 +72,7 @@ class _SessionRoomScreenState extends ConsumerState<SessionRoomScreen> {
         final id = int.tryParse(widget.appointmentId);
         if (id != null) SessionReminders.instance.joined(id);
         if (_roomUrl == null || _roomUrl!.isEmpty) {
-          _error = "Couldn't open the session room.";
+          _error = trx("Couldn't open the session room.", 'የቆይታውን ክፍል መክፈት አልተቻለም።');
         }
       });
     } on DioException catch (e) {
@@ -85,7 +85,7 @@ class _SessionRoomScreenState extends ConsumerState<SessionRoomScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = apiErrorMessage(body, "Couldn't open the session room.");
+        _error = apiErrorMessage(body, trx("Couldn't open the session room.", 'የቆይታውን ክፍል መክፈት አልተቻለም።'));
         if (body is Map && body['code'] == 'ingredients_required') {
           _recipeId = (body['recipe_id'] as num?)?.toInt();
         }
@@ -94,7 +94,7 @@ class _SessionRoomScreenState extends ConsumerState<SessionRoomScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = "Couldn't open the session room.";
+        _error = trx("Couldn't open the session room.", 'የቆይታውን ክፍል መክፈት አልተቻለም።');
       });
     }
   }

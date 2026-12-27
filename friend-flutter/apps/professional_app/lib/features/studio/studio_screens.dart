@@ -55,9 +55,13 @@ class RecipesScreen extends ConsumerWidget {
       body: async.when(
         loading: () => const FriendLoader(),
         error: (e, _) => FriendEmptyState(
-          icon: Icons.restaurant_menu_rounded,
-          title: tr('Recipes are for chefs'),
-          message: e is DioException ? apiErrorMessage(e.response?.data) : null,
+          icon: e is DioException && e.response?.statusCode == 403 ? Icons.restaurant_menu_rounded : Icons.cloud_off_outlined,
+          title: e is DioException && e.response?.statusCode == 403
+              ? tr('Recipes are for chefs')
+              : trx("Couldn't load your recipes", 'የምግብ አዘገጃጀቶችዎን መጫን አልተቻለም'),
+          message: e is DioException && e.response?.data is Map ? apiErrorMessage(e.response?.data) : null,
+          ctaLabel: tr('Try again'),
+          onCta: () => ref.invalidate(myRecipesProvider),
         ),
         data: (list) => list.isEmpty
             ? FriendEmptyState(

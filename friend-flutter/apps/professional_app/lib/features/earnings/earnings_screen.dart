@@ -64,9 +64,17 @@ class EarningsScreen extends ConsumerWidget {
               earningsAsync.when(
                 loading: () => const _LoadingCard(),
                 error: (e, _) => CandyCard(
-                  child: Text(
-                    tr("Couldn't load earnings."),
-                    style: theme.textTheme.bodyMedium,
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(tr("Couldn't load earnings."), style: theme.textTheme.bodyMedium)),
+                      TextButton(
+                        onPressed: () {
+                          ref.invalidate(_earningsProvider);
+                          ref.invalidate(_payoutsProvider);
+                        },
+                        child: Text(tr('Try again')),
+                      ),
+                    ],
                   ),
                 ),
                 data: (data) => Column(
@@ -356,9 +364,9 @@ class _EarningsCard extends StatelessWidget {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  Text(tr('12 weeks ago'), style: theme.textTheme.labelSmall),
-                  const Spacer(),
-                  Text(tr('This week'), style: theme.textTheme.labelSmall),
+                  Expanded(child: Text(tr('12 weeks ago'), style: theme.textTheme.labelSmall)),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(tr('This week'), textAlign: TextAlign.end, style: theme.textTheme.labelSmall)),
                 ],
               ),
             ],

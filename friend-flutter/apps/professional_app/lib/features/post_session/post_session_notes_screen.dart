@@ -72,11 +72,11 @@ class _S extends ConsumerState<PostSessionNotesScreen> {
       _leave();
     } on DioException catch (e) {
       final data = e.response?.data;
-      setState(() => _error = data is Map && data['message'] is String
+      if (mounted) setState(() => _error = data is Map && data['message'] is String
           ? data['message'] as String
           : tr("Couldn't save your notes."));
     } catch (_) {
-      setState(() => _error = tr("Couldn't save your notes."));
+      if (mounted) setState(() => _error = tr("Couldn't save your notes."));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

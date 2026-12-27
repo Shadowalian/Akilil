@@ -232,6 +232,7 @@ class _MyDetailsScreenState extends ConsumerState<MyDetailsScreen> {
             AuthLabel(trx('Gender', 'ጾታ')),
             DropdownButtonFormField<String>(
               initialValue: _gender,
+              isExpanded: true,
               hint: Text(trx('Choose', 'ይምረጡ')),
               items: [
                 DropdownMenuItem(value: 'female', child: Text(trx('Female', 'ሴት'))),

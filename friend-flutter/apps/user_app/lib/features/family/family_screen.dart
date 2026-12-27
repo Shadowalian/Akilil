@@ -21,6 +21,7 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
   List<Map<String, dynamic>> _invites = const [];
   bool _needsDob = false;
   bool _loading = true;
+  bool _failed = false;
 
   Dio get _dio => ref.read(dioProvider);
 
@@ -42,9 +43,16 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
         _children = ((deps.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
         _invites = ((inv.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
         _loading = false;
+        _failed = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      // Never "no children" when we simply could not look.
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _failed = true;
+        });
+      }
     }
   }
 
@@ -215,6 +223,17 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
           ? const Padding(
               padding: EdgeInsets.all(40),
               child: FriendLoader(),
+            )
+          : _failed
+          ? FriendEmptyState(
+              icon: Icons.cloud_off_outlined,
+              title: trx("Couldn't load your family", 'ቤተሰብዎን መጫን አልተቻለም'),
+              message: tr('Check your connection and try again.'),
+              ctaLabel: tr('Try again'),
+              onCta: () {
+                setState(() => _loading = true);
+                _load();
+              },
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

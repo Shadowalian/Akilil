@@ -614,6 +614,7 @@ class _GroupMeetingHostScreenState
       final res = await dio.post<Map<String, dynamic>>(path);
       final session =
           (res.data?['session'] as Map<String, dynamic>?) ?? const {};
+      if (!mounted) return;
       setState(() {
         _roomUrl = session['room_url'] as String?;
         _jwt = session['token'] as String?;
@@ -621,6 +622,7 @@ class _GroupMeetingHostScreenState
         _starting = false;
       });
     } on DioException catch (e) {
+      if (!mounted) return;
       setState(() {
         _starting = false;
         _error = e.response?.data is Map
@@ -628,6 +630,7 @@ class _GroupMeetingHostScreenState
             : tr("Couldn't open room");
       });
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         _starting = false;
         _error = tr("Couldn't open room");

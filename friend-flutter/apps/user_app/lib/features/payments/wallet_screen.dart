@@ -256,18 +256,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               ],
             ),
             const SizedBox(height: 28),
-            Row(
-              children: [
-                Text(
-                  s.activity,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(color: FriendColors.textPrimary),
-                ),
-                const Spacer(),
-                Text(
-                  s.seeAll,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(color: FriendColors.primary),
-                ),
-              ],
+            Text(
+              s.activity,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(color: FriendColors.textPrimary),
             ),
             const SizedBox(height: 12),
             transactions.when(

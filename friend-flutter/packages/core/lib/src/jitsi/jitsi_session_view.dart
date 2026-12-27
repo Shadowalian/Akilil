@@ -548,6 +548,9 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
     );
   }
 
+  /// "End session" was tapped once.
+  var _sureToEnd = false;
+
   /// In a browser the meeting page is a sealed frame with its own buttons:
   /// ours go above it, never over it.
   Widget _buildWeb() {
@@ -575,10 +578,21 @@ class _JitsiSessionViewState extends State<JitsiSessionView> {
                 TextButton(
                   onPressed: () {
                     final end = widget.onEnd;
-                    end == null ? widget.onLeave?.call() : end();
+                    if (end == null) return widget.onLeave?.call();
+                    // Ending is for everyone, so one stray tap is not enough.
+                    // (A dialog cannot be tapped above the meeting's frame.)
+                    if (_sureToEnd) return end();
+                    setState(() => _sureToEnd = true);
+                    Timer(const Duration(seconds: 5), () {
+                      if (mounted) setState(() => _sureToEnd = false);
+                    });
                   },
                   style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: FriendColors.live),
-                  child: Text(widget.onEnd == null ? coreTr('Leave') : coreTrx('End session', 'ቆይታውን ጨርስ')),
+                  child: Text(widget.onEnd == null
+                      ? coreTr('Leave')
+                      : _sureToEnd
+                      ? coreTrx('Tap again to end', 'ለመጨረስ እንደገና ይንኩ')
+                      : coreTrx('End session', 'ቆይታውን ጨርስ')),
                 ),
               ],
             ),
