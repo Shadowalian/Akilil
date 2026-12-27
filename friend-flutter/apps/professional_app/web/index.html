@@ -4,6 +4,7 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Akilil Pro — host sessions and manage your practice.">
   <meta name="theme-color" content="#F3F0EA">
@@ -18,7 +19,57 @@
   <title>Akilil Pro</title>
   <link rel="manifest" href="manifest.json">
 </head>
-<body style="background-color: #F4F6FF; margin: 0;">
+<body>
+  <!-- Shown at once, while the app itself is still on its way. -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #F4F6FF; }
+    #akilil-start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; padding: 24px; text-align: center; background: #F4F6FF; color: #14213D; font: 600 16px/1.5 system-ui, sans-serif; }
+    #akilil-start svg { width: 88px; height: 88px; }
+    #akilil-start .ring { transform-origin: 50% 50%; animation: akilil-turn 1.4s linear infinite; }
+    #akilil-start b { font-size: 26px; font-weight: 800; }
+    #akilil-start button { display: none; padding: 12px 24px; border: 0; border-radius: 12px; background: #1259CC; color: #fff; font: inherit; cursor: pointer; }
+    #akilil-start.slow button { display: block; }
+    @keyframes akilil-turn { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { #akilil-start .ring { animation-duration: 6s; } }
+  </style>
+  <div id="akilil-start" role="status">
+    <svg viewBox="0 0 88 88" aria-hidden="true">
+      <circle class="ring" cx="44" cy="44" r="36" fill="none" stroke="#1787B0" stroke-width="9" stroke-linecap="round" stroke-dasharray="176 51"/>
+      <circle cx="44" cy="44" r="15" fill="#FFC21A"/>
+    </svg>
+    <b>Akilil Pro</b>
+    <span id="akilil-start-text">Opening… · በመክፈት ላይ…</span>
+    <button type="button" onclick="location.reload()">Try again · እንደገና ይሞክሩ</button>
+  </div>
+  <script>
+    (function () {
+      var box = document.getElementById('akilil-start');
+      var text = document.getElementById('akilil-start-text');
+      function trouble(message) { if (box) { text.textContent = message; box.className = 'slow'; } }
+      var slow = setTimeout(function () {
+        text.textContent = 'Your internet is slow. Still opening… · ኢንተርኔትዎ ቀርፋፋ ነው። በመክፈት ላይ…';
+      }, 12000);
+      var stuck = setTimeout(function () {
+        trouble('This is taking too long. Please check your internet. · ብዙ ጊዜ ወስዷል። እባክዎ ኢንተርኔትዎን ያረጋግጡ።');
+      }, 60000);
+      // A part of the app never arrived.
+      function failed() {
+        clearTimeout(slow);
+        trouble('Akilil could not open. Please check your internet. · አኪሊል ሊከፈት አልቻለም። እባክዎ ኢንተርኔትዎን ያረጋግጡ።');
+      }
+      window.addEventListener('unhandledrejection', failed);
+      window.addEventListener('error', function (e) {
+        if (e.target && e.target.tagName === 'SCRIPT') failed();
+      }, true);
+      window.addEventListener('flutter-first-frame', function () {
+        clearTimeout(slow);
+        clearTimeout(stuck);
+        if (box) box.remove();
+        box = null;
+      });
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
