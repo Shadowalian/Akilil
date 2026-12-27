@@ -48,8 +48,8 @@ class _VentsScreenState extends ConsumerState<VentsScreen> {
       ref.invalidate(_ventsProvider);
     } on DioException catch (e) {
       final msg = e.response?.data is Map
-          ? (e.response!.data['message'] as String? ?? "Couldn't save that.")
-          : "Couldn't save that.";
+          ? apiErrorMessage(e.response!.data)
+          : trx("Couldn't save that.", 'ማስቀመጥ አልተቻለም።');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } finally {
@@ -78,8 +78,8 @@ class _VentsScreenState extends ConsumerState<VentsScreen> {
                   minLines: 3,
                   maxLines: 8,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: "What's sitting on your chest?",
+                  decoration: InputDecoration(
+                    hintText: trx("What's sitting on your chest?", 'ልብዎ ላይ ምን ከብዶዎታል?'),
                     border: InputBorder.none,
                   ),
                 ),
@@ -100,8 +100,10 @@ class _VentsScreenState extends ConsumerState<VentsScreen> {
             ),
             error: (_, __) => FriendEmptyState(
               icon: Icons.cloud_off_outlined,
-              title: "Couldn't load your vents",
+              title: trx("Couldn't load your vents", 'የጻፏቸውን መጫን አልተቻለም'),
               message: tr('Check your connection and try again.'),
+              ctaLabel: tr('Try again'),
+              onCta: () => ref.invalidate(_ventsProvider),
             ),
             data: (vents) {
               if (vents.isEmpty) {
@@ -147,8 +149,14 @@ class _VentCard extends ConsumerWidget {
     if (ok != true) return;
     try {
       await ref.read(dioProvider).delete('/vents/${vent['id']}');
-    } catch (_) {}
-    ref.invalidate(_ventsProvider);
+    } on DioException {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(trx("Couldn't delete it. Try again.", 'መሰረዝ አልተቻለም። እንደገና ይሞክሩ።'))),
+      );
+      return;
+    }
+    if (context.mounted) ref.invalidate(_ventsProvider);
   }
 
   @override

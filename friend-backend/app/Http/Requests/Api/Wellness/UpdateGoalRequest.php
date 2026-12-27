@@ -12,9 +12,9 @@ class UpdateGoalRequest extends FormRequest
     {
         return [
             'title'        => ['sometimes', 'string', 'max:191'],
-            'description'  => ['sometimes', 'string', 'max:2000'],
-            'target'       => ['sometimes', 'string', 'max:191'],
-            'due_date'     => ['sometimes', 'date'],
+            'description'  => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'target'       => ['sometimes', 'nullable', 'string', 'max:191'],
+            'due_date'     => ['sometimes', 'nullable', 'date'],
             'progress'     => ['sometimes', 'integer', 'min:0', 'max:100'],
             'status'       => ['sometimes', 'in:active,paused,completed,archived'],
         ];

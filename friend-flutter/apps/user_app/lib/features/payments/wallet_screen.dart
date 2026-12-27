@@ -11,6 +11,7 @@ import 'package:core/core.dart';
 
 import '../../l10n/app_locale.dart';
 import '../../router.dart';
+import '../profile/my_details.dart';
 
 final _walletProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
@@ -113,10 +114,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final res = await ref.read(dioProvider).post<Map<String, dynamic>>(
-            '/wallet/topup',
-            data: {'amount_cents': _topupCents},
-          );
+      final res = await withBirthDate(
+        context,
+        () => ref.read(dioProvider).post<Map<String, dynamic>>('/wallet/topup', data: {'amount_cents': _topupCents}),
+        why: birthDateForMoney,
+      );
       if (!mounted) return;
       final data = res.data ?? const {};
       final reference = data['reference'] as String;

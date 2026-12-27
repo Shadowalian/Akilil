@@ -51,6 +51,8 @@ class ListeningRequestController extends Controller
             ->where('professional_user_id', $pro->id)
             ->where('kind', 'listening_request')
             ->whereIn('status', ['pending', 'confirmed', 'in_progress'])
+            // One nobody answered within the hour no longer counts.
+            ->where('scheduled_at', '>', now()->subHour())
             ->exists();
         if ($existing) {
             throw ValidationException::withMessages([

@@ -120,14 +120,16 @@ class _SwitchTherapistScreenState extends ConsumerState<SwitchTherapistScreen> {
                           children: [
                             Text('${p['display_name']}', style: theme.textTheme.titleSmall),
                             Text(
-                              '${(p['category'] as Map?)?['name'] ?? ''} · ${p['experience_years']} yrs',
+                              '${tr((p['category'] as Map?)?['name'] as String? ?? '')} · ${trx('${p['experience_years'] ?? 0} yrs', '${p['experience_years'] ?? 0} ዓመት')}',
                               style: theme.textTheme.bodySmall?.copyWith(color: FriendColors.textSecondary),
                             ),
                           ],
                         ),
                       ),
                       Text(
-                        formatMoney(p['hourly_rate_cents'] as num?, p['currency'] as String?),
+                        (p['hourly_rate_cents'] as num? ?? 0) <= 0
+                            ? tr('Free')
+                            : formatMoney(p['hourly_rate_cents'] as num?, p['currency'] as String?),
                         style: theme.textTheme.labelLarge,
                       ),
                     ],

@@ -242,7 +242,7 @@ class LiveStreamController extends Controller
             $stream->increment('total_viewers');
             $this->feed->joined($stream, $user);
         }
-        $this->feed->touchPeak($stream);
+        $this->feed->touchPeak($stream, recount: $firstJoin);
 
         return response()->json([
             'session'      => $this->jitsi->sessionFor($user, $stream->room_name, 'broadcast_view', false),

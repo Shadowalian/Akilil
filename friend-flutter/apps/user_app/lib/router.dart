@@ -27,6 +27,7 @@ import 'features/journal/journal_list_screen.dart';
 import 'features/journal/journal_editor_screen.dart';
 import 'features/journal/mood_log_screen.dart';
 import 'features/journal/mood_analytics_screen.dart';
+import 'features/profile/my_details.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/shell/main_shell.dart';
 import 'features/today/today_screen.dart';
@@ -39,6 +40,7 @@ import 'features/worksheets/worksheets_screen.dart';
 import 'features/worksheets/worksheet_detail_screen.dart';
 import 'features/crisis/crisis_screen.dart';
 import 'features/crisis/safety_plan_screen.dart';
+import 'features/assessments/screenings.dart';
 import 'features/assessments/symptom_tracker_screen.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/settings/settings_screen.dart';
@@ -70,6 +72,7 @@ class AppRoutes {
   static const wallet        = '/wallet';
   static const groups        = '/groups';
   static const family        = '/family';
+  static const myDetails     = '/my-details';
   static const live          = '/live';
   // Clinical & care
   static const worksheets      = '/worksheets';
@@ -115,10 +118,6 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (authNotifier.isBootstrapping || onboardingDone == null) {
         return null;
-      }
-
-      if (authNotifier.mustSetup2FA) {
-        return loc == AppRoutes.setup2fa ? null : AppRoutes.setup2fa;
       }
 
       if (authNotifier.isAuthenticated == true) {
@@ -238,7 +237,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.moodLog,
-            builder: (_, _) => const MoodLogScreen(),
+            builder: (_, s) => MoodLogScreen(initialMood: int.tryParse(s.uri.queryParameters['level'] ?? '')),
             routes: [
               GoRoute(path: 'analytics', builder: (_, _) => const MoodAnalyticsScreen()),
             ],
@@ -303,6 +302,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.assessments,
             builder: (_, _) => SymptomTrackerScreen(),
+            routes: [
+              GoRoute(
+                path: ':type',
+                builder: (_, s) => ScreeningHistoryScreen(type: s.pathParameters['type'] == 'phq9' ? 'phq9' : 'gad7'),
+              ),
+            ],
           ),
           GoRoute(
             path: AppRoutes.notifications,
@@ -348,6 +353,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => SafetyPlanScreen(),
           ),
           GoRoute(path: AppRoutes.family, builder: (_, _) => FamilyScreen()),
+          GoRoute(path: AppRoutes.myDetails, builder: (_, _) => const MyDetailsScreen()),
       ]),
     ],
   );

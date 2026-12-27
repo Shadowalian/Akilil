@@ -286,7 +286,7 @@ class DiscoveryAndBookingTest extends TestCase
 
     public function test_client_can_cancel_own_appointment_with_full_refund_when_far_out(): void
     {
-        $nextMonday = CarbonImmutable::now('UTC')->next(CarbonImmutable::MONDAY)->setTime(10, 0);
+        $nextMonday = CarbonImmutable::now('UTC')->next(CarbonImmutable::MONDAY)->addWeek()->setTime(10, 0);
         $token = $this->client->createToken('test')->plainTextToken;
         $appt = $this->withToken($token)->postJson('/api/appointments', [
             'professional_user_id' => $this->pro->id,

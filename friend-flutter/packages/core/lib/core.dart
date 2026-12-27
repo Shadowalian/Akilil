@@ -46,4 +46,5 @@ export 'src/live/gift_effects.dart';
 export 'src/live/live_room_view.dart';
 export 'src/cooking/recipe_widgets.dart';
 export 'src/auth/auth_flows.dart';
+export 'src/auth/two_factor_page.dart';
 export 'src/util/i18n.dart';

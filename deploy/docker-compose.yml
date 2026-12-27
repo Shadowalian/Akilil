@@ -18,6 +18,8 @@ x-app: &app
   volumes:
     - ../friend-backend:/var/www/html
     - ./secrets:/run/akilil:ro
+    - ./php/akilil.ini:/usr/local/etc/php/conf.d/zz-akilil.ini:ro
+    - ./php/pool.conf:/usr/local/etc/php-fpm.d/zz-akilil.conf:ro
   logging: &logging
     driver: json-file
     options: { max-size: "10m", max-file: "5" }
@@ -26,6 +28,15 @@ services:
   mysql:
     image: mysql:8.4
     restart: unless-stopped
+    # Keep the busy tables in memory; note every query slower than a second in
+    # /var/lib/mysql/slow.log.
+    command:
+      - --innodb-buffer-pool-size=1G
+      - --innodb-redo-log-capacity=512M
+      - --max-connections=200
+      - --slow-query-log=ON
+      - --slow-query-log-file=/var/lib/mysql/slow.log
+      - --long-query-time=1
     environment:
       MYSQL_DATABASE: akilil
       MYSQL_USER: akilil
@@ -62,6 +73,9 @@ services:
       <<: *app-env
       AKILIL_ROLE: worker
     command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=3", "--timeout=90", "--max-time=3600"]
+    # Two, so one slow email never holds up everyone's notifications.
+    deploy:
+      replicas: 2
     stop_grace_period: 100s
     depends_on:
       app:

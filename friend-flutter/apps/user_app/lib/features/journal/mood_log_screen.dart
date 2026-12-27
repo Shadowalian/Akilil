@@ -7,17 +7,21 @@ import 'package:go_router/go_router.dart';
 import 'package:core/core.dart';
 
 import '../brand/freud_art.dart';
+import 'mood_analytics_screen.dart';
 
 /// Freud mood tracker — large 1–7 selector, optional note, pill CTA.
 class MoodLogScreen extends ConsumerStatefulWidget {
-  const MoodLogScreen({super.key});
+  const MoodLogScreen({super.key, this.initialMood});
+
+  /// The face tapped on the home page, 1 to 7.
+  final int? initialMood;
 
   @override
   ConsumerState<MoodLogScreen> createState() => _MoodLogScreenState();
 }
 
 class _MoodLogScreenState extends ConsumerState<MoodLogScreen> {
-  int? _mood;
+  late int? _mood = widget.initialMood?.clamp(1, 7);
   final _note = TextEditingController();
   bool _busy = false;
   String? _feedback;
@@ -37,13 +41,14 @@ class _MoodLogScreenState extends ConsumerState<MoodLogScreen> {
         'mood_score': _mood,
         if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
       });
+      if (!mounted) return;
       setState(() {
         _feedback = tr('Logged. See you tomorrow.');
         _mood = null;
         _note.clear();
       });
     } on DioException {
-      setState(() => _feedback = "Couldn't save. Try again.");
+      if (mounted) setState(() => _feedback = trx("Couldn't save. Try again.", 'ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -72,7 +77,7 @@ class _MoodLogScreenState extends ConsumerState<MoodLogScreen> {
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 160),
                   child: Text(
-                    _mood == null ? tr('Tap a face') : _labelFor(_mood!),
+                    _mood == null ? tr('Tap a face') : moodLabel(_mood!),
                     key: ValueKey(_mood),
                     style: theme.textTheme.titleMedium,
                   ),
@@ -85,7 +90,7 @@ class _MoodLogScreenState extends ConsumerState<MoodLogScreen> {
                         child: Semantics(
                           button: true,
                           selected: _mood == i,
-                          label: _labelFor(i),
+                          label: moodLabel(i),
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () => setState(() => _mood = i),
@@ -134,15 +139,6 @@ class _MoodLogScreenState extends ConsumerState<MoodLogScreen> {
     );
   }
 
-  String _labelFor(int mood) => switch (mood) {
-        1 => tr('Very low'),
-        2 => tr('Low'),
-        3 => 'A bit down',
-        4 => tr('Okay'),
-        5 => tr('Good'),
-        6 => 'Great',
-        _ => tr('Excellent'),
-      };
 }
 
 class _MoodTile extends StatelessWidget {

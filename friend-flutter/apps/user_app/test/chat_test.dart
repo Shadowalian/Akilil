@@ -48,7 +48,7 @@ void main() {
       overrides: [
         dioProvider.overrideWithValue(dio),
         currentUserProvider.overrideWithValue(
-          const AuthUser(id: 7, name: 'Me', email: 'me@example.com', role: 'user', totpEnabled: false, totpConfirmed: false),
+          const AuthUser(id: 7, name: 'Me', email: 'me@example.com', role: 'user', totpEnabled: false),
         ),
       ],
       child: const MaterialApp(home: ConversationScreen(conversationId: '1')),
@@ -79,7 +79,7 @@ void main() {
       overrides: [
         dioProvider.overrideWithValue(dio),
         currentUserProvider.overrideWithValue(
-          const AuthUser(id: 7, name: 'Me', email: 'me@example.com', role: 'user', totpEnabled: false, totpConfirmed: false),
+          const AuthUser(id: 7, name: 'Me', email: 'me@example.com', role: 'user', totpEnabled: false),
         ),
       ],
       child: const MaterialApp(home: ConversationScreen(conversationId: '1')),

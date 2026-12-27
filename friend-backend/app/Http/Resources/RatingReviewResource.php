@@ -19,7 +19,8 @@ class RatingReviewResource extends JsonResource
             'is_anonymous'          => $isAnonymous,
             'client' => $isAnonymous
                 ? null
-                : $this->whenLoaded('client', fn () => $this->client?->only(['id', 'name', 'avatar_path'])),
+                // Anyone can read reviews; who someone sees for care is private. First name only.
+                : $this->whenLoaded('client', fn () => $this->client ? ['name' => \Illuminate\Support\Str::before(trim($this->client->name), ' ')] : null),
             'response_from_professional' => $this->response_from_professional,
             'response_at'           => optional($this->response_at)?->toIso8601String(),
             'status'                => $this->status,

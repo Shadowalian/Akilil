@@ -1,10 +1,10 @@
 import 'package:intl/intl.dart';
 import 'package:friend_user/l10n/tr.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../booking/walk_in.dart';
 import '../messaging/care_team.dart';
 import '../messaging/conversations_screen.dart';
 import '../groups/open_groups_strip.dart';
@@ -28,37 +28,43 @@ final _proNextSlotsProvider = FutureProvider.autoDispose
   final dio = ref.read(dioProvider);
   final found = <_SlotChipLabel>[];
 
-  for (var offset = 0; offset < 14 && found.length < 8; offset++) {
-    final day = localToday().add(Duration(days: offset));
-    final dateStr = DateFormat('yyyy-MM-dd').format(day);
-    try {
-      final res = await dio.get<Map<String, dynamic>>(
-        '/professionals/$proId/available-slots',
-        queryParameters: {'date': dateStr, 'timezone': tzOffsetFor(day)},
-      );
-      final slots = (res.data?['slots'] as List?) ?? const [];
-      for (final raw in slots) {
-        if (found.length >= 8) break;
-        if (raw is! Map) continue;
-        final local = DateTime.tryParse(raw['start_local']?.toString() ?? '');
-        if (local == null) continue;
-        final dayLabel = offset == 0
+  // Two weeks in one request.
+  final today = localToday();
+  final res = await dio.get<Map<String, dynamic>>(
+    '/professionals/$proId/available-slots',
+    queryParameters: {
+      'date': DateFormat('yyyy-MM-dd').format(today),
+      'timezone': tzOffsetFor(today),
+      'days': 14,
+      'limit': 8,
+    },
+  );
+  final tomorrow = DateTime(today.year, today.month, today.day + 1);
+  for (final day in ((res.data?['days'] as List?) ?? const []).whereType<Map>()) {
+    for (final raw in ((day['slots'] as List?) ?? const []).whereType<Map>()) {
+      if (found.length >= 8) break;
+      final local = DateTime.tryParse(raw['start_at']?.toString() ?? '')?.toLocal();
+      if (local == null) continue;
+      found.add(_SlotChipLabel(
+        dayLabel: DateUtils.isSameDay(local, today)
             ? tr('Today')
-            : offset == 1
+            : DateUtils.isSameDay(local, tomorrow)
                 ? tr('Tomorrow')
-                : trDate('EEE', day);
-        found.add(_SlotChipLabel(
-          dayLabel: dayLabel,
-          timeLabel: trDate('h:mm a', local),
-        ));
-      }
-    } on DioException {
-      // Keep scanning other days.
+                : trDate('EEE d MMM', local),
+        timeLabel: trDate('h:mm a', local),
+      ));
     }
   }
 
   // No open times: say so, never invent them.
   return found;
+});
+
+/// What clients said about them, newest first. Reviews carry no names.
+final _reviewsProvider = FutureProvider.autoDispose.family<List<Map<String, dynamic>>, String>((ref, id) async {
+  ref.keepFresh();
+  final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/professionals/$id/reviews', queryParameters: {'per_page': 10});
+  return ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
 });
 
 class _SlotChipLabel {
@@ -197,8 +203,8 @@ class ProfessionalDetailScreen extends ConsumerWidget {
                           ratingCount: ratingCount,
                           sessions: sessions,
                           yearsLabel: years > 0 ? s.yrsExperience(years) : '—',
-                          reviewsLabel: s.statReviews,
-                          sessionsLabel: s.statSessions,
+                          reviewsLabel: s.statReviews(ratingCount),
+                          sessionsLabel: s.statSessions(sessions),
                           experienceLabel: s.statExperience,
                         ),
                         if (!accepting) ...[
@@ -220,6 +226,32 @@ class ProfessionalDetailScreen extends ConsumerWidget {
                             secondary: true,
                             expanded: true,
                             onPressed: () => openConversationWith(context, ref, (data['user_id'] as num).toInt()),
+                          ),
+                        ] else if (accepting) ...[
+                          const SizedBox(height: 16),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: FriendColors.textMuted),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  trx('Messages open as soon as you book a session with them.',
+                                      'ከእሳቸው ጋር ቆይታ እንደያዙ መልእክት መላላክ ይችላሉ።'),
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (accepting && data['offers_free_listening'] == true && data['user_id'] is num) ...[
+                          const SizedBox(height: 16),
+                          FriendGlowButton(
+                            label: trx('Talk now, free', 'አሁን በነጻ ይነጋገሩ'),
+                            icon: Icons.hearing_rounded,
+                            secondary: true,
+                            expanded: true,
+                            onPressed: () => askToTalkNow(context, userId: (data['user_id'] as num).toInt(), name: name),
                           ),
                         ],
                         if (bio.isNotEmpty) ...[
@@ -262,6 +294,7 @@ class ProfessionalDetailScreen extends ConsumerWidget {
                               ? Text(tr('No open times in the next two weeks.'), style: theme.textTheme.bodySmall)
                               : _SlotStrip(slots: slots, onTap: accepting ? book : null),
                         ),
+                        if (ratingCount > 0) _Reviews(proId: proId),
                       ],
                     ),
                   ),
@@ -278,6 +311,52 @@ class ProfessionalDetailScreen extends ConsumerWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _Reviews extends ConsumerWidget {
+  const _Reviews({required this.proId});
+  final String proId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context).textTheme;
+    final written = [
+      for (final r in ref.watch(_reviewsProvider(proId)).valueOrNull ?? const <Map<String, dynamic>>[])
+        if ('${r['comment'] ?? ''}'.trim().isNotEmpty) r,
+    ];
+    if (written.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: FriendLayout.sectionGap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FriendSectionLabel(trx('What clients say', 'ደንበኞች ምን ይላሉ')),
+          for (final r in written) ...[
+            CandyCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.star_rounded, size: 16, color: FriendColors.pillarCooking),
+                      const SizedBox(width: 4),
+                      Text('${r['rating']}', style: theme.labelMedium),
+                      const Spacer(),
+                      if (DateTime.tryParse('${r['created_at']}') case final at?)
+                        Text(trDate('d MMM yyyy', at.toLocal()), style: theme.labelSmall),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text('${r['comment']}'.trim(), style: theme.bodyMedium),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ],
       ),
     );
   }

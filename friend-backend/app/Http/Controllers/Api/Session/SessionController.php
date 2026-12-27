@@ -119,6 +119,12 @@ class SessionController extends Controller
             return $session;
         });
 
+        // Who came. A session nobody ends is settled from this (SessionCloser).
+        $seat = $isHost ? 'host_joined_at' : 'client_joined_at';
+        if (! $callSession->$seat) {
+            $callSession->update([$seat => now()]);
+        }
+
         event(new SessionStateChanged($appt->fresh(), $callSession, 'started'));
 
         return response()->json([
@@ -167,23 +173,8 @@ class SessionController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($appt, $callSession) {
-            $callSession->update([
-                'ended_at' => now(),
-                'duration_seconds' => $callSession->started_at
-                    ? $callSession->started_at->diffInSeconds(now())
-                    : null,
-                'status' => 'completed',
-            ]);
-            $appt->update([
-                'status' => 'completed',
-                'ended_at' => now(),
-            ]);
-            // The session happened: the professional has earned it.
-            app(\App\Services\EarningsService::class)
-                ->record($appt->professional, 'session', (int) $appt->price_cents, $appt, $appt->currency);
-            $appt->professionalProfile?->increment('sessions_completed');
-        });
+        app(\App\Services\SessionCloser::class)->complete($appt);
+        $callSession->refresh();
 
         event(new SessionStateChanged($appt->fresh(), $callSession->fresh(), 'ended'));
 

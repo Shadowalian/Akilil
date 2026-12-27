@@ -59,7 +59,7 @@ class AppointmentResource extends JsonResource
             'professional' => $this->whenLoaded('professional', fn () => $this->professional ? [
                 ...$this->professional->only(['id', 'name', 'avatar_path']),
                 // Lets the client offer "Book again" straight to their profile.
-                'profile_id' => $this->professional->professionalProfile()->value('id'),
+                'profile_id' => $this->professional_profile_id ?? $this->professional->professionalProfile()->value('id'),
             ] : null),
             'call_session' => $this->whenLoaded('callSession'),
             'review' => $this->whenLoaded('review', fn () => $this->review ? [

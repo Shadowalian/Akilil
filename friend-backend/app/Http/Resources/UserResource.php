@@ -26,6 +26,8 @@ class UserResource extends JsonResource
             'guardian_user_id' => $this->guardian_user_id,
             'email_verified_at' => optional($this->email_verified_at)?->toIso8601String(),
             'two_factor_enabled' => (bool) $this->totp_enabled,
+            // Apps from before December 2026 wait for this one before letting people in.
+            'totp_confirmed_at' => optional($this->totp_confirmed_at)?->toIso8601String(),
             'has_recovery_codes' => ! empty($this->totp_recovery_codes),
             'is_professional'    => $this->role === 'professional',
             // pending (nothing sent yet) | in_review | approved | rejected | revoked

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../profile/my_details.dart';
+
 final _clientGroupsProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   ref.keepFresh();
@@ -22,21 +24,15 @@ final _clientGroupsProvider =
 Future<bool> _joinGroup(BuildContext context, WidgetRef ref, Object? id) async {
   final fallback = trx("Couldn't join. Check your connection and try again.", 'መቀላቀል አልተቻለም። ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።');
   try {
-    await ref.read(dioProvider).post('/therapy-groups/$id/join');
+    await withBirthDate(context, () => ref.read(dioProvider).post('/therapy-groups/$id/join'), why: birthDateForGroups);
     ref.invalidate(_clientGroupsProvider);
     return true;
   } catch (e) {
     if (!context.mounted) return false;
     final data = e is DioException ? e.response?.data : null;
-    final needsAge = data is Map && data['code'] == 'date_of_birth_required';
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(needsAge
-          ? trx('Add your date of birth, then tap Join again.', 'የትውልድ ቀንዎን ያስገቡ፣ ከዚያ እንደገና ተቀላቀል የሚለውን ይንኩ።')
-          : data == null
-              ? fallback
-              : apiErrorMessage(data, fallback)),
+      content: Text(data == null ? fallback : apiErrorMessage(data, fallback)),
     ));
-    if (needsAge) context.push('/family');
     return false;
   }
 }
@@ -212,7 +208,7 @@ class _ClientGroupDetailScreenState
 
   Future<void> _post(String path, String ok) async {
     try {
-      await ref.read(dioProvider).post(path);
+      await withBirthDate(context, () => ref.read(dioProvider).post(path), why: birthDateForMoney);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
       _load();
@@ -316,6 +312,14 @@ class _ClientGroupDetailScreenState
             ),
             const SizedBox(height: 16),
           ],
+          if (_meetings.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                trx('No meetings planned yet. You will see them here.', 'እስካሁን የታቀደ ስብሰባ የለም። ሲኖር እዚህ ያያሉ።'),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
           for (final m in _meetings)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -370,19 +374,24 @@ class _ClientGroupMeetingScreenState
   @override
   void initState() {
     super.initState();
-    _join();
+    // After the first frame: it may have to open a sheet.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _join());
   }
 
   Future<void> _join() async {
+    if (!mounted) return;
     setState(() {
       _starting = true;
       _error = null;
     });
     try {
       final dio = ref.read(dioProvider);
-      final res = await dio.post<Map<String, dynamic>>(
-        '/therapy-group-meetings/${widget.meetingId}/join',
+      final res = await withBirthDate(
+        context,
+        () => dio.post<Map<String, dynamic>>('/therapy-group-meetings/${widget.meetingId}/join'),
+        why: birthDateForGroups,
       );
+      if (!mounted) return;
       final session =
           (res.data?['session'] as Map<String, dynamic>?) ?? const {};
       setState(() {
@@ -392,6 +401,7 @@ class _ClientGroupMeetingScreenState
         _starting = false;
       });
     } on DioException catch (e) {
+      if (!mounted) return;
       setState(() {
         _starting = false;
         _error = e.response?.data is Map
@@ -399,6 +409,7 @@ class _ClientGroupMeetingScreenState
             : trx("Couldn't join", 'መቀላቀል አልተቻለም');
       });
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         _starting = false;
         _error = trx("Couldn't join", 'መቀላቀል አልተቻለም');

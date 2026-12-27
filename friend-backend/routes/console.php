@@ -28,6 +28,20 @@ Schedule::call(fn () => \App\Models\Device::where('last_seen_at', '<', now()->su
 
 Schedule::command('queue:prune-failed --hours=720')->daily();
 
+// The file cache never removes what has expired (request counters, mostly).
+Schedule::call(function () {
+    $dir = config('cache.stores.file.path');
+    if (config('cache.default') !== 'file' || ! is_dir($dir)) {
+        return;
+    }
+    foreach (\Illuminate\Support\Facades\File::allFiles($dir) as $file) {
+        // Each file starts with the time it stops being valid.
+        if ((int) @file_get_contents($file->getPathname(), false, null, 0, 10) < time()) {
+            @unlink($file->getPathname());
+        }
+    }
+})->dailyAt('01:30')->name('prune-file-cache');
+
 // Payments and withdrawals still waiting for an answer: ask the provider, in
 // case the webhook never came or the person closed the app after paying.
 Schedule::call(function () {
@@ -54,3 +68,10 @@ Schedule::call(function () {
     \App\Models\LiveStream::where('status', 'live')->get()
         ->filter->isForgotten()->each(fn ($s) => app(\App\Services\LiveFeedService::class)->finish($s));
 })->everyFiveMinutes()->name('close-forgotten-calls')->withoutOverlapping();
+
+// Sessions nobody ended: pay the professional who came, refund the client of
+// one who did not.
+Schedule::call(fn () => app(\App\Services\SessionCloser::class)->closeForgotten())
+    ->everyFiveMinutes()
+    ->name('close-forgotten-sessions')
+    ->withoutOverlapping();

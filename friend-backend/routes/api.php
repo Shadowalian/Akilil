@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\Auth\RegisterController;
 use App\Http\Controllers\Api\Auth\RegisterProfessionalController;
 use App\Http\Controllers\Api\Auth\TwoFactorController;
 use App\Http\Controllers\Api\Community\ChannelController;
+use App\Http\Controllers\Api\Community\CommentController;
 use App\Http\Controllers\Api\Community\PostController;
 use App\Http\Controllers\Api\Community\ReportController;
 use App\Http\Controllers\Api\DeviceController;
@@ -53,6 +54,7 @@ use App\Http\Controllers\Api\Wellness\GoalController;
 use App\Http\Controllers\Api\Wellness\HabitController;
 use App\Http\Controllers\Api\Wellness\JournalController;
 use App\Http\Controllers\Api\Wellness\MoodController;
+use App\Http\Controllers\Api\Wellness\ScreeningController;
 use App\Http\Controllers\Api\Wellness\VentController;
 use App\Http\Controllers\Api\Cooking\RecipeController;
 use App\Http\Controllers\Api\Family\DependentController;
@@ -62,23 +64,23 @@ use App\Http\Controllers\Api\Live\LiveStreamController;
 use App\Models\Message;
 use Illuminate\Support\Facades\Route;
 
-Route::get('platform-status', \App\Http\Controllers\Api\PlatformStatusController::class)
-    ->middleware('throttle:120,1')->name('platform.status');
+Route::get('platform-status', \App\Http\Controllers\Api\PlatformStatusController::class)->name('platform.status');
 
-/* ---- Public auth endpoints ---- */
-Route::middleware('throttle:60,1')->group(function () {
+/* ---- Public auth endpoints ----
+   Limits are per address, and a whole mobile network can share one. */
+Route::middleware('throttle:300,1')->group(function () {
     Route::post('auth/register',              RegisterController::class)
         ->middleware(\App\Http\Middleware\EnsureSignupsOpen::class.':clients')->name('auth.register');
     Route::post('auth/register-professional', RegisterProfessionalController::class)
         ->middleware(\App\Http\Middleware\EnsureSignupsOpen::class.':professionals')->name('auth.register-professional');
 });
 
-// Login: 5 tries a minute per email+IP, on top of a 60/min IP ceiling.
+// Login: 5 tries a minute per email+IP, on top of a 300/min IP ceiling.
 Route::post('auth/login', LoginController::class)
-    ->middleware(['throttle:60,1', 'throttle:login'])
+    ->middleware(['throttle:300,1', 'throttle:login'])
     ->name('auth.login');
 
-Route::middleware('throttle:20,1')->group(function () {
+Route::middleware('throttle:60,1')->group(function () {
     Route::post('auth/forgot-password', [PasswordController::class, 'sendLink'])->name('auth.forgot');
     Route::post('auth/reset-password',  [PasswordController::class, 'reset'])->name('auth.reset');
 });
@@ -88,7 +90,7 @@ Route::post('auth/2fa/challenge', [TwoFactorController::class, 'challenge'])
     ->name('auth.2fa.challenge');
 
 /* Lookups are public — pickers need them without a token */
-Route::middleware('throttle:120,1')->group(function () {
+Route::middleware('throttle:1200,1')->group(function () {
     Route::get('categories',  [LookupController::class, 'categories'])->name('lookups.categories');
     Route::get('specialties', [LookupController::class, 'specialties'])->name('lookups.specialties');
     Route::get('languages',   [LookupController::class, 'languages'])->name('lookups.languages');
@@ -266,6 +268,12 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get ('community/channels/{id}',         [ChannelController::class, 'show'])->name('community.channels.show');
     Route::get ('community/channels/{id}/posts',   [PostController::class, 'index'])->name('community.posts.index');
     Route::post('community/channels/{id}/posts',   [PostController::class, 'store'])->name('community.posts.store');
+    Route::delete('community/posts/{id}',          [PostController::class, 'destroy'])->name('community.posts.destroy');
+    Route::post('community/posts/{id}/like',       [PostController::class, 'like'])->name('community.posts.like');
+    Route::get ('community/posts/{id}/comments',   [CommentController::class, 'index'])->name('community.comments.index');
+    Route::post('community/posts/{id}/comments',   [CommentController::class, 'store'])->middleware('throttle:30,1')->name('community.comments.store');
+    Route::delete('community/comments/{id}',       [CommentController::class, 'destroy'])->name('community.comments.destroy');
+    Route::post('community/comments/{id}/report',  [ReportController::class, 'comment'])->name('community.comments.report');
     Route::post('community/posts/{id}/report',     [ReportController::class, 'store'])->name('community.reports.store');
 
     /* Notifications */
@@ -301,6 +309,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::delete('habits/{id}',                   [HabitController::class, 'destroy'])->name('habits.destroy');
     Route::post  ('habits/{id}/log',               [HabitController::class, 'log'])->name('habits.log');
 
+    Route::get   ('screenings',                    [ScreeningController::class, 'index'])->name('screenings.index');
+    Route::post  ('screenings',                    [ScreeningController::class, 'store'])->name('screenings.store');
+    Route::delete('screenings/{id}',               [ScreeningController::class, 'destroy'])->name('screenings.destroy');
     Route::get   ('vents',                         [VentController::class, 'index'])->name('vents.index');
     Route::post  ('vents',                         [VentController::class, 'store'])->name('vents.store');
     Route::delete('vents/{id}',                    [VentController::class, 'destroy'])->name('vents.destroy');

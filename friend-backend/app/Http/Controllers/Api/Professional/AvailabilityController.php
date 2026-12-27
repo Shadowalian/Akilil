@@ -162,13 +162,17 @@ class AvailabilityController extends Controller
         )->startOfDay();
         $duration = (int) ($request->input('duration_minutes') ?: $profile->session_duration_minutes);
 
+        $days = $this->slots->forDays(
+            $professional, $day, (int) $request->input('days', 1), $tz, $duration, (int) $request->input('limit', PHP_INT_MAX));
+
         return response()->json([
             'professional_user_id'    => $professional->id,
             'professional_profile_id' => $profile->id,
             'date'                  => $day->toDateString(),
             'timezone'              => $tz,
             'duration_minutes'      => $duration,
-            'slots'                 => $this->slots->forDay($professional, $day, $tz, $duration),
+            'slots'                 => $days[$day->toDateString()],
+            'days'                  => collect($days)->map(fn ($slots, $date) => compact('date', 'slots'))->values(),
         ]);
     }
 

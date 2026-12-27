@@ -26,6 +26,7 @@ class ClientController extends Controller
             ->selectRaw('user_id, COUNT(*) as session_count, MAX(scheduled_at) as last_session_at')
             ->groupBy('user_id')
             ->orderByDesc('last_session_at')
+            ->limit(500)
             ->get();
 
         $clients = User::whereIn('id', $rows->pluck('user_id'))->get()->keyBy('id');

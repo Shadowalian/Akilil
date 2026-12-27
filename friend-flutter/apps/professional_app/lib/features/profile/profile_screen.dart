@@ -159,7 +159,7 @@ class ProfileScreen extends ConsumerWidget {
                 FriendMenuTile(
                   icon: Icons.shield_rounded,
                   title: tr('Two-factor authentication'), color: FriendColors.aquaDeep,
-                  subtitle: user?.totpConfirmed == true ? tr('Enabled') : tr('Recommended'),
+                  subtitle: user?.totpEnabled == true ? tr('Enabled') : tr('Recommended'),
                   onTap: () => context.push('/2fa-setup'),
                 ),
                 const _AppLockTile(),

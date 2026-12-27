@@ -112,7 +112,8 @@ return [
         'pillars' => ['spiritual-psychiatry', 'cooking'],
         'viewer_min_age' => (int) env('AKILIL_LIVE_VIEWER_MIN_AGE', 13),
         // A viewer counts as "watching" if they polled within this window.
-        'presence_window_seconds' => 25,
+        // Big audiences ask every 10 seconds, so it has to be well above that.
+        'presence_window_seconds' => 35,
         'max_comment_length' => 300,
         'comments_per_minute' => 20,
     ],

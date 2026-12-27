@@ -54,9 +54,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isAuthRoute = state.matchedLocation == AppRoutes.login ||
           state.matchedLocation == AppRoutes.register ||
           state.matchedLocation == AppRoutes.setup2fa;
-      if (authNotifier.mustSetup2FA) {
-        return isAuthRoute ? null : AppRoutes.setup2fa;
-      }
       if (authNotifier.isAuthenticated == false && !isAuthRoute) {
         return AppRoutes.login;
       }

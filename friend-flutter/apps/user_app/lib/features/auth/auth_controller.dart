@@ -16,7 +16,9 @@ class AuthUser {
     required this.email,
     required this.role,
     required this.totpEnabled,
-    required this.totpConfirmed,
+    this.phone,
+    this.gender,
+    this.dateOfBirth,
   });
 
   final int id;
@@ -24,7 +26,9 @@ class AuthUser {
   final String email;
   final String role;            // 'user' | 'professional'
   final bool totpEnabled;
-  final bool totpConfirmed;
+  final String? phone;
+  final String? gender;
+  final DateTime? dateOfBirth;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     final map = json['data'] is Map
@@ -37,11 +41,11 @@ class AuthUser {
       role: (map['role'] ?? 'user') as String,
       totpEnabled:
           (map['totp_enabled'] ?? map['two_factor_enabled'] ?? false) == true,
-      totpConfirmed: map['totp_confirmed_at'] != null,
+      phone: map['phone'] as String?,
+      gender: map['gender'] as String?,
+      dateOfBirth: DateTime.tryParse('${map['date_of_birth']}'),
     );
   }
-
-  bool get needs2FASetup => totpEnabled && !totpConfirmed;
 }
 
 /// AuthController owns the auth lifecycle. It's a Listenable (via
@@ -59,7 +63,6 @@ class AuthController extends ChangeNotifier {
   AuthUser? get user => _user;
   bool get isBootstrapping => _bootstrapping;
   bool? get isAuthenticated => _user != null ? true : (_bootstrapping ? null : false);
-  bool get mustSetup2FA => _user?.needs2FASetup == true;
 
   TokenStorage get _storage => _ref.read(tokenStorageProvider);
   Dio get _dio => _ref.read(dioProvider);
@@ -224,16 +227,12 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// After the user confirms TOTP on the setup page, refresh `/me` so
-  /// `mustSetup2FA` flips to false and the router pushes them to home.
-  Future<void> refreshMe() async {
+  /// Re-fetch `/me` after a profile or security change.
+  Future<void> refreshUser() async {
     final me = await _dio.get<Map<String, dynamic>>('/me');
     _user = AuthUser.fromJson(me.data!);
     notifyListeners();
   }
-
-  /// Re-fetch `/me` after a profile edit.
-  Future<void> refreshUser() => refreshMe();
 }
 
 final authControllerProvider = ChangeNotifierProvider<AuthController>((ref) {

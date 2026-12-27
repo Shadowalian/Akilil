@@ -25,7 +25,9 @@ String sessionJoinState(Map<String, dynamic> appt) {
 /// passed can no longer be accepted; a walk-in has no set time.
 bool needsAnswer(Map<String, dynamic> appt) {
   if (appt['awaiting_professional'] != true) return false;
-  return appt['kind'] == 'listening_request' || (sessionStart(appt)?.isAfter(DateTime.now()) ?? false);
+  // A walk-in is dated the minute it was sent, and waits an hour for an answer.
+  final grace = Duration(hours: appt['kind'] == 'listening_request' ? 1 : 0);
+  return sessionStart(appt)?.add(grace).isAfter(DateTime.now()) ?? false;
 }
 
 /// Still to come or happening now. A locked or finished session is past,

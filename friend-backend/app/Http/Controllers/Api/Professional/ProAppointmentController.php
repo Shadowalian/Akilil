@@ -28,6 +28,9 @@ class ProAppointmentController extends Controller
         if ($status = $request->query('status')) {
             $q->where('status', $status);
         }
+        if ($client = $request->query('client_id')) {
+            $q->where('user_id', (int) $client);
+        }
         if ($after = $request->query('starts_after')) {
             $q->where('scheduled_at', '>=', CarbonImmutable::parse($after));
         }

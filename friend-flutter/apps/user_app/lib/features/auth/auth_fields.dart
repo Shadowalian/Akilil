@@ -183,7 +183,7 @@ class AuthPickerField extends StatelessWidget {
   final String label;
   final String? value;
   final String placeholder;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final IconData icon;
   final String? helper;
 

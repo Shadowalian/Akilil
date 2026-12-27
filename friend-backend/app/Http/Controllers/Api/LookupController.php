@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Language;
 use App\Models\Specialty;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Reference data the apps need to render pickers (categories, specialties,
@@ -19,15 +20,13 @@ class LookupController extends Controller
      */
     public function categories(): JsonResponse
     {
-        $categories = Category::where('is_active', true)->orderBy('sort_order')->get();
+        // Everyone's home screen shows these counts, so count once a minute.
+        $data = Cache::remember('lookup:categories', 60, fn () => Category::where('is_active', true)->orderBy('sort_order')
+            ->withCount(['professionalProfiles as professionals_count' => fn ($q) => $q->approved()->accepting()])->get()
+            ->map(fn ($c) => ['id' => $c->id, 'slug' => $c->slug, 'name' => $c->name, 'professionals_count' => (int) $c->professionals_count])
+            ->all());
 
-        return response()->json([
-            'data' => $categories->map(fn ($c) => [
-                'id'   => $c->id,
-                'slug' => $c->slug,
-                'name' => $c->name,
-            ]),
-        ]);
+        return response()->json(['data' => $data]);
     }
 
     /**

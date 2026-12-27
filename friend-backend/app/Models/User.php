@@ -73,6 +73,14 @@ class User extends Authenticatable implements FilamentUser
     public function isProfessional(): bool { return $this->role === 'professional'; }
     public function isEndUser(): bool      { return $this->role === 'user'; }
 
+    /** Whose midnight counts for "today": theirs, or Ethiopia's when we were never told. */
+    public function calendarZone(): string
+    {
+        return $this->timezone && $this->timezone !== 'UTC' && in_array($this->timezone, timezone_identifiers_list(), true)
+            ? $this->timezone
+            : (string) config('akilil.default_timezone');
+    }
+
     /* ---- Age ---- */
 
     /** Null when we were never told a date of birth. */

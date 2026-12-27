@@ -82,7 +82,15 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     if (recipe == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: FriendEmptyState(icon: Icons.restaurant_menu_rounded, title: tr('Recipe not available')),
+        body: FriendEmptyState(
+          icon: Icons.restaurant_menu_rounded,
+          title: tr('Recipe not available'),
+          ctaLabel: tr('Try again'),
+          onCta: () {
+            setState(() => _loading = true);
+            _load();
+          },
+        ),
       );
     }
     final steps = ((recipe['steps'] as List?) ?? const []).cast<Map<String, dynamic>>();
@@ -100,8 +108,8 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 child: FilledButton(
                   onPressed: missing == 0 && !_confirming ? _confirm : null,
                   child: Text(missing == 0
-                      ? 'I have my ingredients — ready to cook'
-                      : '$missing ingredient${missing == 1 ? '' : 's'} still to get'),
+                      ? trx('I have my ingredients, ready to cook', 'ግብዓቶቼ ተሟልተዋል፣ ለማብሰል ዝግጁ ነኝ')
+                      : trx('$missing ingredient${missing == 1 ? '' : 's'} still to get', '$missing ግብዓት ይቀራል')),
                 ),
               ),
             ),
@@ -110,7 +118,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
         children: [
           Text((recipe['title'] ?? '').toString(), style: theme.textTheme.headlineSmall),
           if (recipe['chef'] is Map)
-            Text('with ${(recipe['chef'] as Map)['name']}', style: theme.textTheme.bodyMedium),
+            Text(trx('with ${(recipe['chef'] as Map)['name']}', 'ከ${(recipe['chef'] as Map)['name']} ጋር'), style: theme.textTheme.bodyMedium),
           const SizedBox(height: 10),
           RecipeMetaRow(recipe: recipe),
           const SizedBox(height: 10),

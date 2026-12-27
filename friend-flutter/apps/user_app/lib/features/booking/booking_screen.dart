@@ -11,6 +11,7 @@ import 'package:core/core.dart';
 
 import '../../l10n/app_locale.dart';
 import '../../router.dart';
+import '../profile/my_details.dart';
 import 'booking_care_section.dart';
 import 'join_state.dart';
 
@@ -112,7 +113,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       if (userId == null) {
         setState(() {
           _proLoading = false;
-          _proLoadError = "Couldn't load this listener.";
+          _proLoadError = trx("Couldn't load this professional.", 'ባለሙያውን መጫን አልተቻለም።');
         });
         return;
       }
@@ -142,7 +143,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       if (!mounted) return;
       setState(() {
         _proLoading = false;
-        _proLoadError = "Couldn't load this listener.";
+        _proLoadError = trx("Couldn't load this professional.", 'ባለሙያውን መጫን አልተቻለም።');
       });
     }
   }
@@ -223,7 +224,8 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   int get _durationMinutes {
     final startM = _start.hour * 60 + _start.minute;
     final endM = _end.hour * 60 + _end.minute;
-    return endM - startM;
+    // A session may run past midnight.
+    return (endM - startM) % (24 * 60);
   }
 
   bool get _timesValid => _durationMinutes >= 15 && _durationMinutes <= 240;
@@ -258,7 +260,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     var paid = false;
     try {
       final dio = ref.read(dioProvider);
-      final res = await dio.post<Map<String, dynamic>>('/appointments', data: {
+      final res = await withBirthDate(context, why: birthDateForMoney, () => dio.post<Map<String, dynamic>>('/appointments', data: {
         'professional_user_id': pro.userId,
         'scheduled_at': scheduledAt,
         'duration_minutes': _durationMinutes,
@@ -266,7 +268,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         'user_timezone': tzOffsetFor(_selectedDate),
         ..._care.toPayload(),
         if (_note.text.trim().isNotEmpty) 'client_note': _note.text.trim(),
-      });
+      }));
       if (!mounted) return;
       await _showConfirmation(pro: pro, waiting: awaitsProfessional(res.data ?? const {}));
       if (!mounted) return;
@@ -285,13 +287,6 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         return;
       }
       final data = e.response?.data;
-      if (data is Map && data['code'] == 'date_of_birth_required') {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Add your date of birth to book a session'))),
-        );
-        context.push(AppRoutes.family);
-        return;
-      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(apiErrorMessage(data, tr('Booking failed.')))),
       );
@@ -414,7 +409,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                         chatLabel: s.modeChat,
                         voiceLabel: s.modeVoice,
                         videoLabel: s.modeVideo,
-                        priceEtb: s.priceEtb,
+                        priceEtb: s.costEtb,
                       ),
                     ],
                     const SizedBox(height: FriendLayout.sectionGap),
@@ -485,7 +480,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       durationMinutes: _durationMinutes,
                       sessionCents: sessionCents,
                       totalLabel: s.total,
-                      priceEtb: s.priceEtb,
+                      priceEtb: s.costEtb,
                       modeChat: s.modeChat,
                       modeVoice: s.modeVoice,
                       modeVideo: s.modeVideo,

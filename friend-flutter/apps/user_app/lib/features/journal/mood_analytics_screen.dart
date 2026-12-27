@@ -1,130 +1,132 @@
-import 'package:friend_user/l10n/tr.dart';
-import 'package:fl_chart/fl_chart.dart';
+import 'package:core/core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:friend_user/l10n/tr.dart';
+import 'package:go_router/go_router.dart';
 
-import 'package:core/core.dart';
+import '../charts/trend_chart.dart';
 
-/// Mood analytics — 30-day rolling average. Server returns one row
-/// per day; we plot a line. If less than 7 days of data, the chart
-/// still renders with the available points.
-final _moodAnalyticsProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+/// 1 (very low) to 7 (excellent), in words.
+String moodLabel(int mood) => switch (mood) {
+      <= 1 => tr('Very low'),
+      2 => tr('Low'),
+      3 => trx('A bit down', 'ትንሽ ከፋኝ'),
+      4 => tr('Okay'),
+      5 => tr('Good'),
+      6 => trx('Great', 'በጣም ጥሩ'),
+      _ => tr('Excellent'),
+    };
+
+/// Days with a mood, oldest first.
+List<TrendPoint> moodPoints(Map<String, dynamic> analytics) => [
+      for (final row in (analytics['series'] as List? ?? const []).cast<Map<String, dynamic>>())
+        if ((DateTime.tryParse('${row['date']}'), row['avg']) case (final DateTime day, final num avg))
+          (day: day, value: avg.toDouble().clamp(1.0, 7.0)),
+    ];
+
+final _moodAnalyticsProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, int>((ref, days) async {
   ref.keepFresh();
-  final dio = ref.read(dioProvider);
-  final res = await dio.get<Map<String, dynamic>>('/mood-logs/analytics', queryParameters: {
-    'group_by': 'day',
-    'days': 30,
-  });
+  final res = await ref.read(dioProvider).get<Map<String, dynamic>>(
+    '/mood-logs/analytics',
+    queryParameters: {'group_by': days > 90 ? 'week' : 'day', 'days': days},
+  );
   return res.data ?? const {};
 });
 
-class MoodAnalyticsScreen extends ConsumerWidget {
+/// Mood over the last month, three months or year.
+class MoodAnalyticsScreen extends ConsumerStatefulWidget {
   const MoodAnalyticsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(_moodAnalyticsProvider);
+  ConsumerState<MoodAnalyticsScreen> createState() => _MoodAnalyticsScreenState();
+}
 
+class _MoodAnalyticsScreenState extends ConsumerState<MoodAnalyticsScreen> {
+  static const _ranges = [30, 90, 365];
+  int _range = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = _moodAnalyticsProvider(_ranges[_range]);
+    final theme = Theme.of(context);
     return FriendPageScaffold(
       eyebrow: tr('Insights'),
       title: tr('Mood trends'),
       subtitle: tr('Trends over weeks, not days, are what matter.'),
-      onRefresh: () async => ref.invalidate(_moodAnalyticsProvider),
-      body: async.when(
-        loading: () => const Center(
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 32),
-            child: CircularProgressIndicator(strokeWidth: 2),
+      onRefresh: () async => ref.invalidate(provider),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FriendSegmented(
+            labels: [trx('30 days', '30 ቀን'), trx('3 months', '3 ወር'), trx('1 year', '1 ዓመት')],
+            index: _range,
+            onChanged: (i) => setState(() => _range = i),
           ),
-        ),
-        error: (e, _) => FriendEmptyState(
-          icon: Icons.cloud_off_outlined,
-          title: "Couldn't load analytics",
-          message: tr('Check your connection and try again.'),
-          ctaLabel: tr('Retry'),
-          onCta: () => ref.invalidate(_moodAnalyticsProvider),
-        ),
-        data: (data) {
-          final series = (data['series'] as List? ?? const []).cast<Map<String, dynamic>>();
-          if (series.isEmpty) {
-            return FriendEmptyState(
-              icon: Icons.show_chart,
-              title: tr('Log a few moods to see trends'),
-              message: tr('Your chart will appear after a few check-ins.'),
-            );
-          }
-          final spots = <FlSpot>[];
-          for (var i = 0; i < series.length; i++) {
-            final v = (series[i]['avg'] as num?)?.toDouble();
-            if (v != null) spots.add(FlSpot(i.toDouble(), v));
-          }
-          final avg = (data['avg'] as num?)?.toDouble() ?? 0;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                trx('Average (30 days): ${avg.toStringAsFixed(1)} / 7', 'የ30 ቀን አማካይ፦ ${avg.toStringAsFixed(1)} / 7'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 240,
-                child: LineChart(LineChartData(
-                  minY: 1,
-                  maxY: 7,
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: spots,
-                      isCurved: true,
-                      barWidth: 3,
-                      color: FriendColors.primary,
-                      dotData: const FlDotData(show: true),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: FriendColors.primary.withValues(alpha: 0.1),
-                      ),
-                    ),
-                  ],
-                  titlesData: FlTitlesData(
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        interval: 2,
-                        reservedSize: 28,
-                        getTitlesWidget: (v, _) => Text(
-                          v.toInt().toString(),
-                          style: Theme.of(context).textTheme.labelSmall,
+          const SizedBox(height: 20),
+          ref.watch(provider).when(
+                loading: () => const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: FriendLoader()),
+                error: (_, _) => FriendEmptyState(
+                  icon: Icons.cloud_off_outlined,
+                  title: trx("Couldn't load your moods", 'ስሜቶችዎን መጫን አልተቻለም'),
+                  message: tr('Check your connection and try again.'),
+                  ctaLabel: tr('Retry'),
+                  onCta: () => ref.invalidate(provider),
+                ),
+                data: (data) {
+                  final points = moodPoints(data);
+                  if (points.isEmpty) {
+                    return FriendEmptyState(
+                      icon: Icons.show_chart,
+                      title: tr('Log a few moods to see trends'),
+                      message: trx('Every mood you log, here or with a journal entry, shows up on this chart.',
+                          'እዚህ ወይም ከማስታወሻዎ ጋር የሚመዘግቡት ስሜት ሁሉ በዚህ ገበታ ላይ ይታያል።'),
+                      ctaLabel: tr('Log mood'),
+                      onCta: () => context.push('/mood'),
+                    );
+                  }
+                  final avg = ((data['avg'] as num?)?.toDouble() ?? points.last.value).clamp(1.0, 7.0);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      CandyCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(trx('On average', 'በአማካይ'), style: theme.textTheme.labelMedium?.copyWith(color: FriendColors.textMuted)),
+                            const SizedBox(height: 4),
+                            Text(moodLabel(avg.round()), style: theme.textTheme.headlineMedium),
+                            Text(
+                              trx('${avg.toStringAsFixed(1)} out of 7', '${avg.toStringAsFixed(1)} ከ7'),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 22,
-                        interval: (series.length / 5).clamp(1, 30).toDouble(),
-                        getTitlesWidget: (v, _) {
-                          final i = v.toInt();
-                          if (i < 0 || i >= series.length) {
-                            return const SizedBox.shrink();
-                          }
-                          final d = DateTime.tryParse(series[i]['date'] as String? ?? '');
-                          return Text(
-                            d == null ? '' : trDate('M/d', d),
-                            style: Theme.of(context).textTheme.labelSmall,
-                          );
-                        },
+                      const SizedBox(height: 12),
+                      CandyCard(
+                        padding: const EdgeInsets.fromLTRB(8, 18, 16, 10),
+                        child: TrendChart(
+                          points: points,
+                          min: 1,
+                          max: 7,
+                          interval: 3,
+                          from: DateTime.tryParse('${data['from']}'),
+                          to: DateTime.tryParse('${data['to']}'),
+                          axisLabel: (v) => moodLabel(v.round()),
+                          describe: (v) => moodLabel(v.round()),
+                        ),
                       ),
-                    ),
-                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  ),
-                  gridData: const FlGridData(show: true, drawVerticalLine: false),
-                  borderData: FlBorderData(show: false),
-                )),
+                      const SizedBox(height: 16),
+                      OutlinedButton.icon(
+                        onPressed: () => context.push('/mood'),
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: Text(tr('Log mood')),
+                      ),
+                    ],
+                  );
+                },
               ),
-            ],
-          );
-        },
+        ],
       ),
     );
   }

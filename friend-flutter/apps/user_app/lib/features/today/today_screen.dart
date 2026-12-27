@@ -16,7 +16,11 @@ final _nextAppointmentProvider =
     FutureProvider.autoDispose<Map<String, dynamic>?>((ref) async {
   ref.keepFresh();
   final dio = ref.read(dioProvider);
-  final res = await dio.get<Map<String, dynamic>>('/appointments');
+  final res = await dio.get<Map<String, dynamic>>('/appointments', queryParameters: {
+    // Far enough back to include one that is running now.
+    'from': DateTime.now().toUtc().subtract(const Duration(hours: 5)).toIso8601String(),
+    'per_page': 100,
+  });
   final list = ((res.data?['data'] as List?) ?? const [])
       .cast<Map<String, dynamic>>();
 
@@ -41,21 +45,7 @@ final _moodStreakProvider = FutureProvider.autoDispose<int>((ref) async {
       '/mood-logs/analytics',
       queryParameters: {'group_by': 'day', 'days': 30},
     );
-    final data = res.data;
-    final streak = (data?['streak'] as num?)?.toInt();
-    if (streak != null && streak > 0) return streak;
-
-    final series =
-        (data?['series'] as List? ?? const []).cast<Map<String, dynamic>>();
-    if (series.isEmpty) return 0;
-
-    var count = 0;
-    for (var i = series.length - 1; i >= 0; i--) {
-      final logged = series[i]['count'] as num? ?? series[i]['avg'];
-      if (logged == null || (logged is num && logged <= 0)) break;
-      count++;
-    }
-    return count;
+    return (res.data?['streak'] as num?)?.toInt() ?? 0;
   } catch (_) {
     return 0;
   }
@@ -65,21 +55,11 @@ final _pillarCountsProvider =
     FutureProvider.autoDispose<Map<String, int>>((ref) async {
   ref.keepFresh();
   final dio = ref.read(dioProvider);
-  final slugs = const ['psychiatry', 'cooking', 'spiritual-psychiatry'];
-  final counts = <String, int>{};
-  for (final slug in slugs) {
-    try {
-      final res = await dio.get<Map<String, dynamic>>(
-        '/professionals',
-        queryParameters: {'category': slug},
-      );
-      final data = res.data?['data'];
-      counts[slug] = data is List ? data.length : 0;
-    } catch (_) {
-      counts[slug] = 0;
-    }
-  }
-  return counts;
+  final res = await dio.get<Map<String, dynamic>>('/categories');
+  return {
+    for (final c in (res.data?['data'] as List? ?? const []).cast<Map<String, dynamic>>())
+      '${c['slug']}': (c['professionals_count'] as num?)?.toInt() ?? 0,
+  };
 });
 
 /// Home: greeting, the next session, a one-tap mood check-in, shortcuts,
@@ -252,7 +232,8 @@ class _MoodCheckInSection extends ConsumerWidget {
                   child: _MoodPill(
                     moodIndex: i,
                     label: s.moodLabel(i),
-                    onTap: () => context.push(AppRoutes.moodLog),
+                    // Five faces here, seven levels there.
+                    onTap: () => context.push('${AppRoutes.moodLog}?level=${const [1, 3, 4, 6, 7][i]}'),
                   ),
                 ),
             ],

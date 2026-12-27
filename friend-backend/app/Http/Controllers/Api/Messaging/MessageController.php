@@ -29,8 +29,11 @@ class MessageController extends Controller
         $conv = Conversation::findOrFail($conversationId);
         abort_unless($conv->participants->contains('user_id', $user->id), 403, 'Not a participant.');
 
+        $after = (int) $request->query('after', 0);
         $page = Message::with('sender')
             ->where('conversation_id', $conv->id)
+            // An open chat asks only for what is new since the last message it has.
+            ->when($after > 0, fn ($q) => $q->where('id', '>', $after))
             ->whereNull('parent_message_id')   // top-level only; replies fetched separately if needed
             ->orderByDesc('id')
             ->cursorPaginate(max(1, min(100, (int) $request->query('per_page', 50))));
@@ -40,8 +43,8 @@ class MessageController extends Controller
         $latestId = ($page->items()[0] ?? null)?->id;
         if ($latestId) {
             $p = ConversationParticipant::where('conversation_id', $conv->id)->where('user_id', $user->id)->first();
-            if ($p) {
-                $p->update(['last_read_message_id' => max((int) $p->last_read_message_id, $latestId), 'last_read_at' => now()]);
+            if ($p && $latestId > (int) $p->last_read_message_id) {
+                $p->update(['last_read_message_id' => $latestId, 'last_read_at' => now()]);
             }
         }
 

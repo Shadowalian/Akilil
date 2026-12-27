@@ -12,7 +12,7 @@ class CallSession extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'appointment_id', 'started_at', 'ended_at', 'duration_seconds',
+        'appointment_id', 'started_at', 'host_joined_at', 'client_joined_at', 'ended_at', 'duration_seconds',
         'provider', 'room_name', 'room_token',
         'recording_url', 'recording_size_bytes', 'recording_duration_seconds', 'recording_status',
         'status',
@@ -22,6 +22,8 @@ class CallSession extends Model
     {
         return [
             'started_at' => 'datetime',
+            'host_joined_at' => 'datetime',
+            'client_joined_at' => 'datetime',
             'ended_at'   => 'datetime',
             'duration_seconds' => 'integer',
             'recording_size_bytes' => 'integer',

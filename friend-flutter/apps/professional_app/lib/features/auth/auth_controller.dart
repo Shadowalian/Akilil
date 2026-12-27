@@ -15,7 +15,6 @@ class AuthUser {
     required this.email,
     required this.role,
     required this.totpEnabled,
-    required this.totpConfirmed,
     this.professionalStatus,
   });
 
@@ -24,7 +23,6 @@ class AuthUser {
   final String email;
   final String role;
   final bool totpEnabled;
-  final bool totpConfirmed;
 
   /// pending, in_review, approved, rejected or revoked.
   final String? professionalStatus;
@@ -40,12 +38,10 @@ class AuthUser {
       role: (map['role'] ?? 'user') as String,
       totpEnabled:
           (map['totp_enabled'] ?? map['two_factor_enabled'] ?? false) == true,
-      totpConfirmed: map['totp_confirmed_at'] != null,
       professionalStatus: map['professional_status'] as String?,
     );
   }
 
-  bool get needs2FASetup => totpEnabled && !totpConfirmed;
   bool get isProfessional => role == 'professional';
 
   /// Not let in yet: they still have to apply, wait, or correct it.
@@ -64,7 +60,6 @@ class AuthController extends ChangeNotifier {
   AuthUser? get user => _user;
   bool get isBootstrapping => _bootstrapping;
   bool? get isAuthenticated => _user != null ? true : (_bootstrapping ? null : false);
-  bool get mustSetup2FA => _user?.needs2FASetup == true;
   bool get mustApply => _user?.mustApply == true;
   bool get isProfessional => _user?.isProfessional == true;
 
@@ -198,7 +193,7 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refreshMe() async {
+  Future<void> refreshUser() async {
     final me = await _dio.get<Map<String, dynamic>>('/me');
     _user = AuthUser.fromJson(me.data!);
     notifyListeners();

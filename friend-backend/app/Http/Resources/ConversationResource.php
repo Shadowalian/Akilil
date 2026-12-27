@@ -17,13 +17,13 @@ class ConversationResource extends JsonResource
             'title'         => $this->title,
             'created_by'    => $this->created_by,
             'last_message_at' => optional($this->last_message_at)?->toIso8601String(),
-            'last_message'  => $this->whenLoaded('messages', fn () => $this->messages->first() ? [
-                'id'         => $this->messages->first()->id,
-                'message_type' => $this->messages->first()->message_type,
-                'created_at'   => $this->messages->first()->created_at?->toIso8601String(),
-                'preview'      => $this->messages->first()->message_type === 'text'
-                    ? \Illuminate\Support\Str::limit($this->messages->first()->content_encrypted ?? '', 80)
-                    : '[' . $this->messages->first()->message_type . ']',
+            'last_message'  => $this->whenLoaded('lastMessage', fn () => $this->lastMessage ? [
+                'id'         => $this->lastMessage->id,
+                'message_type' => $this->lastMessage->message_type,
+                'created_at'   => $this->lastMessage->created_at?->toIso8601String(),
+                'preview'      => $this->lastMessage->message_type === 'text'
+                    ? \Illuminate\Support\Str::limit($this->lastMessage->content_encrypted ?? '', 80)
+                    : '[' . $this->lastMessage->message_type . ']',
             ] : null),
             'participants'  => $this->whenLoaded('participants', fn () =>
                 $this->participants->map(fn ($p) => [
@@ -35,12 +35,12 @@ class ConversationResource extends JsonResource
                 ])
             ),
             // Messages from others newer than what I last read.
-            'unread_count'  => $me
+            'unread_count'  => $this->unread_total ?? ($me
                 ? \App\Models\Message::where('conversation_id', $this->id)
                     ->where('sender_id', '!=', $user->id)
                     ->where('id', '>', (int) $me->last_read_message_id)
                     ->count()
-                : 0,
+                : 0),
             'created_at'    => optional($this->created_at)?->toIso8601String(),
         ];
     }

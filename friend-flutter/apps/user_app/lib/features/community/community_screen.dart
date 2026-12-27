@@ -38,7 +38,7 @@ class CommunityScreen extends ConsumerWidget {
         ),
         error: (_, __) => FriendEmptyState(
           icon: Icons.cloud_off_outlined,
-          title: "Couldn't load circles",
+          title: trx("Couldn't load circles", 'ክበቦችን መጫን አልተቻለም'),
           message: tr('Check your connection and try again.'),
           ctaLabel: tr('Retry'),
           onCta: () => ref.invalidate(_channelsProvider),

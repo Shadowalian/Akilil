@@ -48,7 +48,9 @@ class LiveInteractionController extends Controller
             if ($viewer?->is_banned) {
                 return response()->json(['code' => 'removed', 'message' => 'The host removed you from this broadcast.'], 403);
             }
-            $viewer?->update(['last_seen_at' => now()]);
+            if ($viewer && ! $viewer->last_seen_at?->gt(now()->subSeconds(10))) {
+                $viewer->update(['last_seen_at' => now()]);
+            }
         }
 
         // The host's own app asking is how we know they are still there.
@@ -65,7 +67,11 @@ class LiveInteractionController extends Controller
             ? $q->where('id', '>', $after)->orderBy('id')->limit(100)->get()
             : $q->orderByDesc('id')->limit(30)->get()->reverse()->values();
 
+        $watching = $stream->isLive() ? $this->feed->touchPeak($stream) : 0;
+
         return response()->json([
+            // A big audience asks less often, so the server keeps up with it.
+            'poll_ms' => match (true) { $watching <= 100 => 2500, $watching <= 400 => 5000, default => 10000 },
             'events' => $events->map(fn ($e) => $this->feed->present($e))->values(),
             'cursor' => $events->last()?->id ?? $after,
             // Ids removed by the host since the cursor, so clients can drop them.
@@ -75,7 +81,7 @@ class LiveInteractionController extends Controller
                 : [],
             'state' => [
                 'status'         => $stream->status,
-                'viewer_count'   => $stream->isLive() ? $this->feed->touchPeak($stream) : 0,
+                'viewer_count'   => $watching,
                 'likes_count'    => $stream->likes_count,
                 'allow_comments' => (bool) $stream->allow_comments,
                 'allow_gifts'    => (bool) $stream->allow_gifts,

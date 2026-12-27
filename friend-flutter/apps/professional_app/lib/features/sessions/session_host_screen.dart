@@ -47,20 +47,20 @@ class _SessionHostScreenState extends ConsumerState<SessionHostScreen> {
         final id = int.tryParse(widget.appointmentId);
         if (id != null) SessionReminders.instance.joined(id);
         if (_roomUrl == null || _roomUrl!.isEmpty) {
-          _error = "Couldn't open the session room.";
+          _error = trx("Couldn't open the session room.", 'የቆይታውን ክፍል መክፈት አልተቻለም።');
         }
       });
     } on DioException catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = apiErrorMessage(e.response?.data, "Couldn't open the session room.");
+        _error = apiErrorMessage(e.response?.data, trx("Couldn't open the session room.", 'የቆይታውን ክፍል መክፈት አልተቻለም።'));
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = "Couldn't open the session room.";
+        _error = trx("Couldn't open the session room.", 'የቆይታውን ክፍል መክፈት አልተቻለም።');
       });
     }
   }
@@ -80,7 +80,7 @@ class _SessionHostScreenState extends ConsumerState<SessionHostScreen> {
           continue;
         }
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(apiErrorMessage(e.response?.data, tr("The session couldn't be marked as finished. Open it again and end it."))),
+          content: Text(apiErrorMessage(e.response?.data, trx("The session couldn't be marked as finished. Open it again and end it.", 'ቆይታው እንደተጠናቀቀ መመዝገብ አልተቻለም። እንደገና ከፍተው ይጨርሱት።'))),
         ));
         _leave();
         return;
@@ -131,7 +131,7 @@ class _SessionHostScreenState extends ConsumerState<SessionHostScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _error ?? "Couldn't start the session.",
+                  _error ?? trx("Couldn't start the session.", 'ቆይታውን መጀመር አልተቻለም።'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: FriendDarkColors.textSecondary),
                 ),

@@ -6,6 +6,7 @@ use App\Events\CommunityPostCreated;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Community\StorePostRequest;
 use App\Http\Resources\CommunityPostResource;
+use App\Jobs\ProcessContentForCrisisFlagsJob;
 use App\Models\CommunityChannel;
 use App\Models\CommunityPost;
 use Illuminate\Http\JsonResponse;
@@ -21,12 +22,12 @@ class PostController extends Controller
      */
     public function index(Request $request, int $channelId): JsonResponse
     {
-        $channel = CommunityChannel::findOrFail($channelId);
+        $channel = CommunityChannel::where('is_archived', false)->findOrFail($channelId);
 
         $page = CommunityPost::where('channel_id', $channel->id)
             ->where('moderation_status', 'visible')
             ->whereNull('parent_post_id')
-            ->with('author')
+            ->with('author')->withActivity($request->user()->id)
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate((int) $request->query('per_page', 20));
@@ -55,7 +56,7 @@ class PostController extends Controller
         $data    = $request->validated();
 
         if (! empty($data['client_uuid'])) {
-            $existing = CommunityPost::where('client_uuid', $data['client_uuid'])->first();
+            $existing = CommunityPost::where('client_uuid', $data['client_uuid'])->where('author_id', $user->id)->first();
             if ($existing) {
                 return response()->json(
                     (new CommunityPostResource($existing->load('author')))->toArray($request), 200
@@ -75,9 +76,31 @@ class PostController extends Controller
         });
 
         broadcast(new CommunityPostCreated($post));
+        ProcessContentForCrisisFlagsJob::dispatch('community_post', $post->id, $post->content, $user->id);
 
         return response()->json(
             (new CommunityPostResource($post->load('author')))->toArray($request), 201
         );
+    }
+
+    /** POST /api/community/posts/{id}/like { liked: bool } — sets the state, so a double tap is harmless. */
+    public function like(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate(['liked' => ['required', 'boolean']]);
+        $post = CommunityPost::where('moderation_status', 'visible')->findOrFail($id);
+        $mine = $request->user()->id;
+        $data['liked']
+            ? DB::table('community_post_likes')->insertOrIgnore(['post_id' => $post->id, 'user_id' => $mine, 'created_at' => now()])
+            : $post->likes()->detach($mine);
+
+        return response()->json(['liked' => (bool) $data['liked'], 'likes_count' => $post->likes()->count()]);
+    }
+
+    /** DELETE /api/community/posts/{id} — your own. */
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        CommunityPost::where('author_id', $request->user()->id)->findOrFail($id)->delete();
+
+        return response()->json(['message' => 'Post deleted.']);
     }
 }

@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\AvailabilityBlock;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 /**
  * SlotService — turns a professional's recurring rules + one-off blocks
@@ -24,20 +25,53 @@ class SlotService
      */
     public function forDay(User $professional, CarbonImmutable $dayInUserTz, string $userTimezone, ?int $durationOverride = null): array
     {
+        return $this->forDays($professional, $dayInUserTz, 1, $userTimezone, $durationOverride)[$dayInUserTz->toDateString()];
+    }
+
+    /**
+     * The free times of several days in a row, read from the database once.
+     * Stops looking after $enough times; the days after that are left out.
+     *
+     * @return array<string, array<int, array>> date => slots
+     */
+    public function forDays(User $professional, CarbonImmutable $firstDay, int $days, string $userTimezone, ?int $durationOverride = null, int $enough = PHP_INT_MAX): array
+    {
+        $from = $firstDay->utc()->subDays(2);
+        $to = $firstDay->utc()->addDays($days + 2);
+        $rules = $professional->availabilitySlotRules()->where('is_active', true)->get();
+        $blocks = $booked = collect();
+        if ($rules->isNotEmpty()) {
+            $blocks = AvailabilityBlock::where('user_id', $professional->id)
+                ->where('start_at', '<', $to)->where('end_at', '>', $from)
+                ->get(['start_at', 'end_at']);
+            $booked = Appointment::where('professional_user_id', $professional->id)
+                ->whereIn('status', ['pending', 'confirmed', 'in_progress'])
+                ->whereBetween('scheduled_at', [$from, $to])
+                ->get(['scheduled_at', 'duration_minutes']);
+        }
+
+        $found = [];
+        $total = 0;
+        for ($i = 0; $i < $days && $total < $enough; $i++) {
+            $day = $firstDay->addDays($i);
+            $slots = $this->day($rules, $blocks, $booked, $day, $userTimezone, $durationOverride);
+            $found[$day->toDateString()] = $slots;
+            $total += count($slots);
+        }
+
+        return $found;
+    }
+
+    private function day(Collection $allRules, Collection $blocks, Collection $existing, CarbonImmutable $dayInUserTz, string $userTimezone, ?int $durationOverride): array
+    {
         // Weekday of the calendar day the client picked (1=Mon … 7=Sun).
         $weekday = (int) $dayInUserTz->isoFormat('E');
         $dateStr = $dayInUserTz->toDateString();
 
-        $rules = $professional->availabilitySlotRules()
-            ->where('weekday', $weekday)
-            ->where('is_active', true)
-            ->where(function ($q) use ($dateStr) {
-                $q->whereNull('effective_from')->orWhereDate('effective_from', '<=', $dateStr);
-            })
-            ->where(function ($q) use ($dateStr) {
-                $q->whereNull('effective_until')->orWhereDate('effective_until', '>=', $dateStr);
-            })
-            ->get();
+        $date = fn ($value) => $value === null ? null : substr((string) $value, 0, 10);
+        $rules = $allRules->filter(fn ($rule) => (int) $rule->weekday === $weekday
+            && ($date($rule->effective_from) ?? $dateStr) <= $dateStr
+            && ($date($rule->effective_until) ?? $dateStr) >= $dateStr);
 
         if ($rules->isEmpty()) {
             return [];
@@ -79,14 +113,7 @@ class SlotService
             return [];
         }
 
-        // Subtract one-off blocks and bookings. Look across the slots' own
-        // span: on another clock they can reach past the client's midnight.
-        $dayStartUtc = min(array_column($candidates, 'utc_start'));
-        $dayEndUtc   = max(array_column($candidates, 'utc_end'));
-        $blocks = AvailabilityBlock::where('user_id', $professional->id)
-            ->where('start_at', '<', $dayEndUtc)
-            ->where('end_at',   '>', $dayStartUtc)
-            ->get(['start_at', 'end_at']);
+        // Subtract one-off blocks and bookings.
         $candidates = array_values(array_filter($candidates, function ($c) use ($blocks) {
             foreach ($blocks as $b) {
                 if ($c['utc_start']->lt($b->end_at) && $c['utc_end']->gt($b->start_at)) {
@@ -96,11 +123,6 @@ class SlotService
             return true;
         }));
 
-        $existing = Appointment::where('professional_user_id', $professional->id)
-            ->whereIn('status', ['pending', 'confirmed', 'in_progress'])
-            ->where('scheduled_at', '<', $dayEndUtc->addMinutes($rest = max(array_column($candidates, 'buffer') ?: [0])))
-            ->whereRaw($this->appointmentEndSql().' > ?', [$dayStartUtc->subMinutes($rest)->toDateTimeString()])
-            ->get(['scheduled_at', 'duration_minutes']);
         $candidates = array_values(array_filter($candidates, function ($c) use ($existing) {
             foreach ($existing as $a) {
                 $aStart = CarbonImmutable::parse($a->scheduled_at)->utc();

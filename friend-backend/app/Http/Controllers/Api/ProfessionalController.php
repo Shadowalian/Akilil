@@ -148,7 +148,8 @@ class ProfessionalController extends Controller
             });
         });
 
-        $page = $q->paginate($perPage);
+        // Many share a rating: without a tie-break the pages repeat and skip people.
+        $page = $q->orderByDesc('professional_profiles.id')->paginate($perPage);
 
         return response()->json([
             'data' => ProfessionalListResource::collection($page->items())->resolve($request),

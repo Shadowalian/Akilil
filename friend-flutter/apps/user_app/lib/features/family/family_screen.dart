@@ -3,8 +3,9 @@ import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../auth/auth_controller.dart';
+import '../profile/my_details.dart';
 
 /// Family: your own date of birth (if missing), the children you book and
 /// pay for, and invitations to couples / family sessions.
@@ -60,24 +61,32 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
     }
   }
 
-  Future<DateTime?> _pickDate({required bool adult}) {
+  Future<DateTime?> _pickChildBirthDate(BuildContext context, DateTime? current) {
     final now = DateTime.now();
     return showDatePicker(
       context: context,
-      initialDate: DateTime(now.year - (adult ? 25 : 8)),
-      firstDate: DateTime(adult ? 1900 : now.year - 18),
+      initialDate: current ?? DateTime(now.year - 8),
+      firstDate: DateTime(now.year - 18),
       lastDate: now,
       helpText: tr('Date of birth'),
+      initialDatePickerMode: DatePickerMode.year,
     );
   }
 
-  Future<void> _setMyDob() async {
-    final dob = await _pickDate(adult: true);
-    if (dob == null) return;
-    await _run(() async {
-      await _dio.put('/me', data: {'date_of_birth': dob.toIso8601String().substring(0, 10)});
-      await ref.read(authControllerProvider).refreshUser();
-    }, 'Saved');
+  Future<void> _removeChild(Map<String, dynamic> child) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(trx('Remove ${child['name']}?', '${child['name']} ይወገድ?')),
+        content: Text(trx('You will not be able to book for them any more. You can add them again later.',
+            'ከዚህ በኋላ ለእነሱ ቀጠሮ መያዝ አይችሉም። በኋላ እንደገና መጨመር ይችላሉ።')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Remove child'))),
+        ],
+      ),
+    );
+    if (sure == true) await _run(() => _dio.delete('/dependents/${child['id']}'), trx('Removed', 'ተወግዷል'));
   }
 
   Future<void> _addChild() async {
@@ -98,13 +107,19 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
             children: [
               Text(tr('Add a child'), style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 12),
-              TextField(controller: name, decoration: const InputDecoration(labelText: "Child's name")),
+              TextField(
+                controller: name,
+                textCapitalization: TextCapitalization.words,
+                // The button below waits for a name.
+                onChanged: (_) => setSheet(() {}),
+                decoration: InputDecoration(labelText: trx("Child's name", 'የልጁ ስም')),
+              ),
               SizedBox(height: 10),
               OutlinedButton.icon(
                 icon: Icon(Icons.cake_outlined, size: 18),
-                label: Text(dob == null ? 'Date of birth' : '${dob!.day}/${dob!.month}/${dob!.year}'),
+                label: Text(dob == null ? tr('Date of birth') : trDate('d MMMM yyyy', dob!)),
                 onPressed: () async {
-                  final d = await _pickDate(adult: false);
+                  final d = await _pickChildBirthDate(context, dob);
                   if (d != null) setSheet(() => dob = d);
                 },
               ),
@@ -143,12 +158,12 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
     );
     if (ok != true || dob == null) return;
     await _run(
-      () => _dio.post('/dependents', data: {
+      () => withBirthDate(context, why: birthDateForMoney, () => _dio.post('/dependents', data: {
         'name': name.text.trim(),
         'date_of_birth': dob!.toIso8601String().substring(0, 10),
         'relationship': relationship,
         'guardian_consent': true,
-      }),
+      })),
       tr('Child added'),
     );
   }
@@ -207,7 +222,10 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
                 if (_needsDob)
                   CandyCard(
                     
-                    onTap: _setMyDob,
+                    onTap: () async {
+                      await context.push('/my-details');
+                      if (mounted) _load();
+                    },
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.cake_outlined),
@@ -223,10 +241,13 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${i['invited_by']} invited you to a ${i['care_format']} session',
+                            trx(
+                              '${i['invited_by']} invited you to a ${i['care_format'] == 'couples' ? 'couples' : 'family'} session',
+                              '${i['invited_by']} ወደ ${i['care_format'] == 'couples' ? 'የጥንዶች' : 'የቤተሰብ'} ቆይታ ጋብዘውዎታል',
+                            ),
                             style: theme.textTheme.titleSmall,
                           ),
-                          Text('with ${i['professional']}', style: theme.textTheme.bodySmall),
+                          Text(trx('with ${i['professional']}', 'ከ${i['professional']} ጋር'), style: theme.textTheme.bodySmall),
                           const SizedBox(height: 8),
                           Row(
                             children: [
@@ -263,14 +284,14 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
                     child: ListTile(
                       leading: const CircleAvatar(child: Icon(Icons.child_care_rounded)),
                       title: Text('${c['name']} · ${c['age']}'),
-                      subtitle: Text(c['has_teen_login'] == true ? 'Has their own login' : tr('Joins with you')),
+                      subtitle: Text(c['has_teen_login'] == true ? trx('Has their own login', 'የራሳቸው መግቢያ አላቸው') : tr('Joins with you')),
                       trailing: PopupMenuButton<String>(
                         onSelected: (v) {
                           if (v == 'login') _teenLogin(c);
                           if (v == 'revoke') {
-                            _run(() => _dio.delete('/dependents/${c['id']}/teen-login'), 'Login removed');
+                            _run(() => _dio.delete('/dependents/${c['id']}/teen-login'), trx('Login removed', 'መግቢያው ተወግዷል'));
                           }
-                          if (v == 'remove') _run(() => _dio.delete('/dependents/${c['id']}'), 'Removed');
+                          if (v == 'remove') _removeChild(c);
                         },
                         itemBuilder: (_) => [
                           if (c['can_have_teen_login'] == true && c['has_teen_login'] != true)

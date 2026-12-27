@@ -151,6 +151,14 @@ class ProfileScreen extends ConsumerWidget {
           _Group(
             label: s.account,
             children: [
+              FriendMenuTile(
+                icon: Icons.badge_outlined,
+                title: trx('My details', 'የእኔ መረጃ'),
+                subtitle: user != null && user.dateOfBirth == null
+                    ? trx('Add your date of birth', 'የትውልድ ቀንዎን ያስገቡ')
+                    : trx('Name, phone and date of birth', 'ስም፣ ስልክ እና የትውልድ ቀን'),
+                onTap: () => context.push(AppRoutes.myDetails),
+              ),
               FriendMenuTile(icon: Icons.account_balance_wallet_outlined, title: s.wallet, subtitle: s.walletSubtitle, onTap: () => context.push(AppRoutes.wallet)),
               FriendMenuTile(
                 icon: Icons.receipt_long_outlined,
@@ -167,7 +175,7 @@ class ProfileScreen extends ConsumerWidget {
               FriendMenuTile(
                 icon: Icons.lock_outline_rounded,
                 title: s.twoFactor,
-                subtitle: user?.totpConfirmed == true ? s.enabled : s.recommended,
+                subtitle: user?.totpEnabled == true ? s.enabled : s.recommended,
                 onTap: () => context.push(AppRoutes.setup2fa),
               ),
               FriendMenuTile(

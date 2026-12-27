@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../profile/my_details.dart';
+
 final _liveListProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   ref.keepFresh();
   final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/live-streams');
@@ -26,7 +28,12 @@ class LiveListScreen extends ConsumerWidget {
       onRefresh: () async => ref.invalidate(_liveListProvider),
       body: async.when(
         loading: () => const FriendLoader(),
-        error: (_, _) => const FriendEmptyState(icon: Icons.cloud_off_outlined, title: "Couldn't load live broadcasts"),
+        error: (_, _) => FriendEmptyState(
+          icon: Icons.cloud_off_outlined,
+          title: trx("Couldn't load live broadcasts", 'ቀጥታ ስርጭቶችን መጫን አልተቻለም'),
+          ctaLabel: tr('Try again'),
+          onCta: () => ref.invalidate(_liveListProvider),
+        ),
         data: (list) => list.isEmpty
             ? FriendEmptyState(
                 icon: Icons.sensors_rounded,
@@ -111,13 +118,22 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   @override
   void initState() {
     super.initState();
-    _join();
+    // After the first frame: it may have to open a sheet.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _join());
   }
 
   Future<void> _join() async {
+    if (!mounted) return;
     setState(() => _error = null);
     try {
-      final res = await _dio.post<Map<String, dynamic>>('/live-streams/${widget.streamId}/join');
+      final res = await withBirthDate(
+        context,
+        () => _dio.post<Map<String, dynamic>>('/live-streams/${widget.streamId}/join'),
+        why: trx(
+          'Broadcasts have an age limit, so we need your date of birth once.',
+          'ቀጥታ ስርጭቶች የዕድሜ ገደብ ስላላቸው የትውልድ ቀንዎን አንድ ጊዜ ያስፈልገናል።',
+        ),
+      );
       final gifts = await _dio.get<Map<String, dynamic>>('/gifts');
       if (!mounted) return;
       final feed = LiveFeedController(dio: _dio, streamId: int.parse(widget.streamId))..start();
@@ -133,7 +149,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         _feed = feed;
       });
     } on DioException catch (e) {
-      if (mounted) setState(() => _error = apiErrorMessage(e.response?.data, "Couldn't join the broadcast"));
+      if (mounted) setState(() => _error = apiErrorMessage(e.response?.data, trx("Couldn't join the broadcast", 'ስርጭቱን መቀላቀል አልተቻለም')));
     }
   }
 
@@ -159,7 +175,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         appBar: AppBar(),
         body: FriendEmptyState(
           icon: Icons.sensors_off_rounded,
-          title: "Can't watch right now",
+          title: trx("Can't watch right now", 'አሁን ማየት አይቻልም'),
           message: _error,
           ctaLabel: tr('Try again'),
           onCta: _join,

@@ -108,7 +108,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         ),
         error: (_, _) => FriendEmptyState(
           icon: Icons.cloud_off_outlined,
-          title: "Couldn't load notifications",
+          title: trx("Couldn't load notifications", 'ማሳወቂያዎችን መጫን አልተቻለም'),
           ctaLabel: tr('Try again'),
           onCta: () => ref.invalidate(_notificationsProvider),
         ),

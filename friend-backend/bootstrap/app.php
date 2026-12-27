@@ -18,7 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: env('TRUSTED_PROXIES', '*'));
         $middleware->api(prepend: [
             \App\Http\Middleware\LocalizeApiResponse::class,
+            \App\Http\Middleware\CapPageSize::class,
         ]);
+        $middleware->throttleApi();
         $middleware->alias([
             '2fa.enforced' => \App\Http\Middleware\EnsureTwoFactorEnabled::class,
         ]);

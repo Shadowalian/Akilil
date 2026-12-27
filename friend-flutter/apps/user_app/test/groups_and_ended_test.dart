@@ -75,14 +75,15 @@ void main() {
     expect(server.calls, contains('POST /therapy-groups/5/leave'));
   });
 
-  testWidgets('joining without a date of birth leads to where it is added', (tester) async {
+  testWidgets('joining without a date of birth asks for it right there', (tester) async {
     final server = _Server((o) => o.method == 'POST'
         ? (422, {'message': 'Please add your date of birth to continue.', 'code': 'date_of_birth_required'})
         : (200, invited));
     await _open(tester, server, '/groups', routes());
     await tester.tap(find.text('Join'));
     await _settle(tester);
-    expect(find.text('family page'), findsOneWidget);
+    expect(find.text('When were you born?'), findsOneWidget);
+    expect(find.text('family page'), findsNothing);
     expect(server.calls, contains('POST /therapy-groups/5/join'));
   });
 }

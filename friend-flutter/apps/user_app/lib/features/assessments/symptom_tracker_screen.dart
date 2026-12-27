@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import 'package:friend_user/l10n/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dio/dio.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../crisis/help_request.dart';
 import '../core_data/seed_data.dart';
+import 'screenings.dart';
 
 class SymptomTrackerScreen extends ConsumerStatefulWidget {
   const SymptomTrackerScreen({super.key});
@@ -20,29 +23,10 @@ class _SymptomTrackerScreenState extends ConsumerState<SymptomTrackerScreen> {
   // Nothing is pre-answered: a screener only means something if you fill it in.
   final Map<int, int> _gad7Answers = {};
   final Map<int, int> _phq9Answers = {};
-  String? _lastResult;
+  bool _busy = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _loadLast();
-  }
-
-  Future<void> _loadLast() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (mounted) setState(() => _lastResult = prefs.getString('akilil_screener_last_$_activeAssessment'));
-    } catch (_) {}
-  }
-
-  Future<void> _saveResult(int score, String severity) async {
-    final line = '$score · $severity · ${DateTime.now().toLocal().toString().substring(0, 10)}';
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('akilil_screener_last_$_activeAssessment', line);
-    } catch (_) {}
-    if (mounted) setState(() => _lastResult = line);
-  }
+  /// Names this attempt, so a retry is not saved twice.
+  String _attempt = newMessageId();
 
   static List<String> get _scaleLabels => [
     tr('Not at all (0)'),
@@ -55,19 +39,88 @@ class _SymptomTrackerScreenState extends ConsumerState<SymptomTrackerScreen> {
     return answers.values.fold(0, (sum, val) => sum + val);
   }
 
-  (String, String, Color) _interpretScore(String type, int score) {
-    if (type == 'gad7') {
-      if (score <= 4) return (tr('Minimal Anxiety'), tr('Your symptoms reflect minimal nervous tension.'), FriendColors.green);
-      if (score <= 9) return (tr('Mild Anxiety'), tr('Mild anxiety. Breathing exercises and thought records can help.'), FriendColors.primaryDeep);
-      if (score <= 14) return (tr('Moderate Anxiety'), tr('Moderate anxiety. Talking with a professional regularly is likely to help.'), FriendColors.warning);
-      return (tr('Severe Anxiety'), tr('Severe anxiety. Please book a session with a licensed professional soon.'), FriendColors.error);
-    } else {
-      if (score <= 4) return (tr('Minimal Depression'), tr('No significant depressive patterns indicated.'), FriendColors.green);
-      if (score <= 9) return (tr('Mild Depression'), tr('Mild low mood. Daily physical movement and gratitude logging can help lift energy.'), FriendColors.primaryDeep);
-      if (score <= 14) return (tr('Moderate Depression'), tr('Moderate depression symptoms. Continued regular counseling sessions recommended.'), FriendColors.warning);
-      if (score <= 19) return (tr('Moderately Severe'), tr('Moderately severe. Please book a session with a licensed professional.'), FriendColors.accentDeep);
-      return (tr('Severe Depression'), tr('Severe. Please speak with a licensed professional as soon as you can.'), FriendColors.error);
+  static String _severity(String type, int score) => switch (score) {
+        <= 4 => 'minimal',
+        <= 9 => 'mild',
+        <= 14 => 'moderate',
+        <= 19 when type == 'phq9' => 'moderately_severe',
+        _ => 'severe',
+      };
+
+  /// Keeps the result, then clears the form so the test can be taken again.
+  Future<void> _save({required int score, required Map<int, int> answers, required bool selfHarm}) async {
+    final type = _activeAssessment;
+    final other = type == 'gad7' ? 'phq9' : 'gad7';
+    setState(() => _busy = true);
+    var saved = false;
+    try {
+      await ref.read(dioProvider).post('/screenings', data: {
+        'type': type,
+        'answers': [for (var i = 0; i < answers.length; i++) answers[i]],
+        'client_uuid': _attempt,
+      });
+      saved = true;
+    } on DioException {
+      // Told below; the answers stay on the page.
     }
+    // A self-harm answer is never just stored: the safety team is told, even
+    // when the result itself could not be saved.
+    if (selfHarm && !_teamAlerted) {
+      final ok = await sendHelpRequest(ref, reason: 'screener_self_harm');
+      if (mounted) setState(() => _teamAlerted = ok);
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!saved) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(trx("Couldn't save your result. Your answers are still here, try again.",
+            'ውጤትዎን ማስቀመጥ አልተቻለም። መልሶችዎ አሁንም እዚህ አሉ፣ እንደገና ይሞክሩ።')),
+      ));
+      return;
+    }
+    ref.invalidate(screeningsProvider);
+    final (title, advice, _) = screeningMeaning(type, _severity(type, score));
+    final next = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(title),
+        content: Text([
+          // Someone who thinks of hurting themselves is told about help
+          // first, not about exercise.
+          if (selfHarm)
+            _teamAlerted
+                ? trx('Thank you for being honest. Our safety team has been told and will contact you. If you are in danger now, call the emergency numbers.',
+                    'በግልጽ ስለመለሱ እናመሰግናለን። የደህንነት ቡድናችን ተነግሮታል፣ ያገኝዎታል። አሁን አደጋ ላይ ከሆኑ የአደጋ ጊዜ ቁጥሮችን ይደውሉ።')
+                : trx('Thank you for being honest. We could not reach our safety team, so please call the emergency numbers now or talk to someone you trust.',
+                    'በግልጽ ስለመለሱ እናመሰግናለን። የደህንነት ቡድናችንን ማግኘት አልቻልንም፣ እባክዎ አሁን የአደጋ ጊዜ ቁጥሮችን ይደውሉ ወይም የሚያምኑትን ሰው ያነጋግሩ።'),
+          trx('Your score is $score.', 'ውጤትዎ $score ነው።') + (selfHarm ? '' : ' $advice'),
+          trx('It is saved with today\'s date. Take the test again whenever you like, every day if you want.',
+              'ከዛሬው ቀን ጋር ተቀምጧል። በፈለጉት ጊዜ፣ ከፈለጉ በየቀኑ፣ እንደገና መውሰድ ይችላሉ።'),
+        ].join('\n\n')),
+        actions: [
+          if (selfHarm)
+            TextButton(
+              onPressed: () => Navigator.pop(d, 'crisis'),
+              child: Text(tr('Emergency numbers'), style: const TextStyle(color: FriendColors.error)),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, 'other'),
+            child: Text(other == 'gad7' ? trx('Anxiety test next', 'ቀጥሎ የጭንቀት ፈተና') : trx('Depression test next', 'ቀጥሎ የድብርት ፈተና')),
+          ),
+          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Done'))),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      answers.clear();
+      _attempt = newMessageId();
+      _teamAlerted = false;
+      if (next == 'other') _activeAssessment = other;
+    });
+    if (next == 'crisis') unawaited(context.push('/crisis'));
+    final scroll = PrimaryScrollController.maybeOf(context);
+    if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
   }
 
   @override
@@ -78,7 +131,7 @@ class _SymptomTrackerScreenState extends ConsumerState<SymptomTrackerScreen> {
     final score = _calculateScore(answers);
     final complete = answers.length == questions.length;
     final (severityTitle, severityDesc, severityColor) = complete
-        ? _interpretScore(_activeAssessment, score)
+        ? screeningMeaning(_activeAssessment, _severity(_activeAssessment, score))
         : (trx('${answers.length} of ${questions.length} answered', 'ከ${questions.length} ጥያቄዎች ${answers.length} ተመልሰዋል'), tr('Answer every question to see your result.'), FriendColors.textMuted);
     // PHQ-9 item 9 asks about self-harm. Any answer above "not at all"
     // means we stop and offer help, whatever the total score.
@@ -93,28 +146,25 @@ class _SymptomTrackerScreenState extends ConsumerState<SymptomTrackerScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const ScreeningResultsCard(),
+          const SizedBox(height: 24),
+          FriendSectionLabel(trx('Take a test', 'ፈተና ይውሰዱ')),
           // Selector between GAD-7 and PHQ-9
           Row(
             children: [
               Expanded(
                 child: _TabButton(
-                  title: tr('GAD-7 (Anxiety)'),
+                  title: screeningName('gad7'),
                   isSelected: _activeAssessment == 'gad7',
-                  onTap: () {
-                    setState(() => _activeAssessment = 'gad7');
-                    _loadLast();
-                  },
+                  onTap: () => setState(() => _activeAssessment = 'gad7'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _TabButton(
-                  title: tr('PHQ-9 (Depression)'),
+                  title: screeningName('phq9'),
                   isSelected: _activeAssessment == 'phq9',
-                  onTap: () {
-                    setState(() => _activeAssessment = 'phq9');
-                    _loadLast();
-                  },
+                  onTap: () => setState(() => _activeAssessment = 'phq9'),
                 ),
               ),
             ],
@@ -132,7 +182,7 @@ class _SymptomTrackerScreenState extends ConsumerState<SymptomTrackerScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Thank you for being honest. You don't have to carry this alone.",
+                    trx("Thank you for being honest. You don't have to carry this alone.", 'ስለ ሐቀኝነትዎ እናመሰግናለን። ይህን ብቻዎን መሸከም የለብዎትም።'),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(color: FriendColors.onErrorContainer),
                   ),
                   const SizedBox(height: 6),
@@ -273,48 +323,13 @@ class _SymptomTrackerScreenState extends ConsumerState<SymptomTrackerScreen> {
           ],
           const SizedBox(height: 20),
 
-          if (_lastResult != null) ...[
-            Text(
-              trx('Last time: $_lastResult', 'ባለፈው ጊዜ፦ $_lastResult'),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: FriendColors.textSecondary),
-            ),
-            const SizedBox(height: 10),
-          ],
           FriendGlowButton(
-            label: tr('Save result'),
-            icon: Icons.check_circle_rounded,
+            label: complete
+                ? tr('Save result')
+                : trx('${questions.length - answers.length} questions left', '${questions.length - answers.length} ጥያቄዎች ይቀራሉ'),
+            icon: complete ? Icons.check_circle_rounded : null,
             expanded: true,
-            onPressed: !complete
-                ? null
-                : () async {
-                    await _saveResult(score, severityTitle);
-                    // A self-harm answer is never just stored: the safety team is told.
-                    if (selfHarmFlag && !_teamAlerted) {
-                      final ok = await sendHelpRequest(ref, reason: 'screener_self_harm');
-                      if (mounted) setState(() => _teamAlerted = ok);
-                    }
-                    if (!context.mounted) return;
-                    // Show the result once, then hand back a clean form for next time.
-                    await showDialog<void>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: Text(severityTitle),
-                        content: Text(trx(
-                          'Your score is $score. It is saved on this phone. Check in again in two weeks to see the trend.',
-                          'ውጤትዎ $score ነው። በዚህ ስልክ ላይ ተቀምጧል። ለውጡን ለማየት ከሁለት ሳምንት በኋላ እንደገና ይሙሉ።',
-                        )),
-                        actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(tr('Done')))],
-                      ),
-                    );
-                    if (!mounted) return;
-                    setState(() {
-                      answers.clear();
-                      _teamAlerted = false;
-                    });
-                    final scroll = PrimaryScrollController.maybeOf(context);
-                    if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
-                  },
+            onPressed: !complete || _busy ? null : () => _save(score: score, answers: answers, selfHarm: selfHarmFlag),
           ),
           const SizedBox(height: 8),
           Text(

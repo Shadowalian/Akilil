@@ -5,6 +5,12 @@ import 'package:friend_professional/l10n/tr.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+/// A saved thing that would not load: say so and go back, never show it empty.
+void _couldNotOpen(BuildContext context) {
+  _toast(context, trx("Couldn't load it. Check your connection and try again.", 'መጫን አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።'));
+  FriendBackButton.goBack(context);
+}
+
 void _toast(BuildContext context, String message) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
@@ -160,7 +166,11 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
       for (final s in (r['steps'] as List?) ?? const []) {
         _steps.add(TextEditingController(text: (s['instruction'] ?? '').toString()));
       }
-    } catch (_) {}
+    } catch (_) {
+      // Never offer an empty form over a saved recipe: saving would wipe it.
+      if (mounted) _couldNotOpen(context);
+      return;
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -211,7 +221,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
         await _dio.put('/recipes/${widget.recipeId}', data: payload);
       }
       if (!mounted) return;
-      _toast(context, publish ? 'Published' : tr('Saved'));
+      _toast(context, publish ? trx('Published', 'ታትሟል') : tr('Saved'));
       context.pop();
     } on DioException catch (e) {
       if (!mounted) return;
@@ -234,7 +244,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
 
     return Scaffold(
       backgroundColor: FriendColors.background,
-      appBar: AppBar(title: Text(widget.recipeId == null ? 'New recipe' : tr('Edit recipe'))),
+      appBar: AppBar(title: Text(widget.recipeId == null ? trx('New recipe', 'አዲስ የምግብ አሰራር') : tr('Edit recipe'))),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -243,14 +253,14 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: _saving ? null : () => _save(publish: false),
-                  child: Text(_status == 'published' ? 'Save' : tr('Save draft')),
+                  child: Text(_status == 'published' ? tr('Save') : tr('Save draft')),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton(
                   onPressed: _saving ? null : () => _save(publish: true),
-                  child: Text(_status == 'published' ? 'Update' : tr('Publish')),
+                  child: Text(_status == 'published' ? trx('Update', 'አዘምን') : tr('Publish')),
                 ),
               ),
             ],
@@ -387,7 +397,12 @@ Future<int?> pickPublishedRecipe(BuildContext context, WidgetRef ref) async {
   try {
     final res = await ref.read(dioProvider).get<Map<String, dynamic>>('/recipes', queryParameters: {'status': 'published'});
     recipes = ((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
-  } catch (_) {}
+  } on DioException catch (e) {
+    if (context.mounted) {
+      _toast(context, apiErrorMessage(e.response?.data, trx("Couldn't load your recipes.", 'የምግብ አሰራሮችዎን መጫን አልተቻለም።')));
+    }
+    return null;
+  }
   if (!context.mounted) return null;
   if (recipes.isEmpty) {
     _toast(context, tr('Publish a recipe first — cooking sessions need one.'));
@@ -873,7 +888,11 @@ class _CareSettingsScreenState extends ConsumerState<CareSettingsScreen> {
       _accepting = p['is_accepting_clients'] != false;
       if (p['couples_rate_cents'] != null) _couples.text = '${(p['couples_rate_cents'] as num) / 100}';
       if (p['family_rate_cents'] != null) _family.text = '${(p['family_rate_cents'] as num) / 100}';
-    } catch (_) {}
+    } catch (_) {
+      // An empty form here would set the price to nothing on Save.
+      if (mounted) _couldNotOpen(context);
+      return;
+    }
     if (mounted) setState(() => _loading = false);
   }
 

@@ -30,7 +30,7 @@ Future<String?> showTwoFactorPrompt(BuildContext context) {
               keyboardType: recovery ? TextInputType.text : TextInputType.number,
               textCapitalization: TextCapitalization.characters,
               maxLength: recovery ? 20 : 6,
-              decoration: InputDecoration(labelText: recovery ? coreTr('Recovery code') : '6-digit code', counterText: ''),
+              decoration: InputDecoration(labelText: recovery ? coreTr('Recovery code') : coreTr('6-digit code'), counterText: ''),
               onSubmitted: (v) => Navigator.pop(d, v.trim()),
             ),
             TextButton(

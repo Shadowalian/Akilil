@@ -139,11 +139,16 @@ class Appointment extends Model
     /** Appointments this user may see: booked, hosting, invited to, or their own as a teen. */
     public function scopeVisibleTo($q, User $user)
     {
-        return $q->where(function ($qq) use ($user) {
+        // The few invited / teen sessions are looked up first. As subqueries
+        // inside the OR they made the database read every session there is.
+        $invited = AppointmentParticipant::where('user_id', $user->id)->where('status', 'accepted')->pluck('appointment_id');
+        $asTeen = Dependent::where('linked_user_id', $user->id)->pluck('id');
+
+        return $q->where(function ($qq) use ($user, $invited, $asTeen) {
             $qq->where('user_id', $user->id)
                ->orWhere('professional_user_id', $user->id)
-               ->orWhereHas('participants', fn ($p) => $p->where('user_id', $user->id)->where('status', 'accepted'))
-               ->orWhereHas('dependent', fn ($d) => $d->where('linked_user_id', $user->id));
+               ->when($invited->isNotEmpty(), fn ($x) => $x->orWhereIn('id', $invited))
+               ->when($asTeen->isNotEmpty(), fn ($x) => $x->orWhereIn('dependent_id', $asTeen));
         });
     }
 

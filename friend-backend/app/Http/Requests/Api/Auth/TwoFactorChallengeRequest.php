@@ -12,7 +12,7 @@ class TwoFactorChallengeRequest extends FormRequest
     {
         return [
             'challenge_token' => ['required', 'string'],
-            'code'            => ['required', 'string'],
+            'code'            => ['required_without:recovery_code', 'nullable', 'string'],
             'recovery_code'   => ['nullable', 'string'],
         ];
     }

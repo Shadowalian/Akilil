@@ -534,6 +534,12 @@ class _ProListRow extends ConsumerWidget {
                 const SizedBox(width: 4),
                 Text('($ratingCount)', style: theme.textTheme.labelSmall),
               ],
+              if (pro['offers_free_listening'] == true && pro['is_accepting_clients'] != false) ...[
+                if (ratingCount > 0) const SizedBox(width: 10),
+                const Icon(Icons.hearing_rounded, size: 16, color: FriendColors.success),
+                const SizedBox(width: 4),
+                Text(s.t('Talk now', 'አሁን ይነጋገሩ'), style: theme.textTheme.labelSmall),
+              ],
               const Spacer(),
               Text(
                 rate <= 0 ? s.free : s.priceEtb((rate / 100).round()),

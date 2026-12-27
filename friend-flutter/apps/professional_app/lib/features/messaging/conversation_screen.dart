@@ -32,12 +32,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   String? _outgoingId;
   Timer? _poll;
 
+  /// Where the messages before the oldest one shown start; null when there are none.
+  String? _older;
+  bool _loadingOlder = false;
+
   @override
   void initState() {
     super.initState();
     _refresh();
-    // New replies show up while the thread is open.
-    _poll = Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
+    _scroll.addListener(() {
+      if (_scroll.position.extentAfter < 300) _loadOlder();
+    });
+    // New replies show up while the thread is open and the app is in front.
+    _poll = Timer.periodic(const Duration(seconds: 5), (_) {
+      final life = WidgetsBinding.instance.lifecycleState;
+      if (life == null || life == AppLifecycleState.resumed) _refresh();
+    });
   }
 
   @override
@@ -49,14 +59,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   }
 
   Future<void> _refresh() async {
+    final before = _messages.firstOrNull?['id'];
     try {
       final res = await ref.read(dioProvider).get<Map<String, dynamic>>(
             '/conversations/${widget.conversationId}/messages',
-            queryParameters: {'per_page': 100},
+            // Once the thread is here, only ask for what is new.
+            queryParameters: {'per_page': 50, 'after': ?before},
           );
       if (!mounted) return;
-      final before = _messages.firstOrNull?['id'];
       setState(() {
+        if (before == null) _older = res.data?['next_cursor'] as String?;
         _merge(((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>());
         _loading = _failed = false;
       });
@@ -68,6 +80,26 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         _loading = false;
         _failed = _messages.isEmpty;
       });
+    }
+  }
+
+  Future<void> _loadOlder() async {
+    if (_older == null || _loadingOlder) return;
+    _loadingOlder = true;
+    try {
+      final res = await ref.read(dioProvider).get<Map<String, dynamic>>(
+            '/conversations/${widget.conversationId}/messages',
+            queryParameters: {'per_page': 50, 'cursor': _older},
+          );
+      if (!mounted) return;
+      setState(() {
+        _older = res.data?['next_cursor'] as String?;
+        _merge(((res.data?['data'] as List?) ?? const []).cast<Map<String, dynamic>>());
+      });
+    } on DioException {
+      // Scrolling again tries again.
+    } finally {
+      _loadingOlder = false;
     }
   }
 

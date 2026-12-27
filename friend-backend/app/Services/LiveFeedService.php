@@ -6,6 +6,7 @@ use App\Events\LiveStreamActivity;
 use App\Models\LiveStream;
 use App\Models\LiveStreamEvent;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Writes the live-stream feed. Every item is stored (so a polling client
@@ -48,9 +49,13 @@ class LiveFeedService
     }
 
     /** Keep the high-water mark of concurrent viewers. */
-    public function touchPeak(LiveStream $stream): int
+    public function touchPeak(LiveStream $stream, bool $recount = false): int
     {
-        $now = $stream->currentViewerCount();
+        if ($recount) {
+            Cache::forget("live-watching:{$stream->id}");
+        }
+        // Counted once every few seconds, not once per viewer.
+        $now = Cache::remember("live-watching:{$stream->id}", 3, fn () => $stream->currentViewerCount());
         if ($now > $stream->peak_viewers) {
             $stream->update(['peak_viewers' => $now]);
         }

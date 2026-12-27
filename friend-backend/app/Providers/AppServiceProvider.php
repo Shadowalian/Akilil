@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\ApiToken;
 use App\Models\JournalEntry;
 use App\Models\Message;
 use App\Models\Vent;
@@ -15,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -61,6 +63,15 @@ class AppServiceProvider extends ServiceProvider
             $email = mb_strtolower((string) $request->input('email'));
             return Limit::perMinute(5)->by($email.'|'.$request->ip());
         });
+
+        // A generous ceiling per person, so one broken or hostile app cannot
+        // slow Akilil down for everybody else. Guests share an address on
+        // many mobile networks, so theirs is much higher.
+        RateLimiter::for('api', fn (Request $request) => $request->user('sanctum')
+            ? Limit::perMinute(300)->by('user:'.$request->user('sanctum')->id)
+            : Limit::perMinute(3000)->by('ip:'.$request->ip()));
+
+        Sanctum::usePersonalAccessTokenModel(ApiToken::class);
 
         // Crisis-detection pipeline observers (Task 5).
         JournalEntry::observe(JournalEntryObserver::class);

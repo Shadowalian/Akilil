@@ -105,7 +105,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> with Widget
   /// Asks the server for the decision; the router opens the app once approved.
   Future<void> _check() async {
     try {
-      await ref.read(authControllerProvider).refreshMe();
+      await ref.read(authControllerProvider).refreshUser();
     } on DioException catch (_) {}
     if (mounted) await _load();
   }

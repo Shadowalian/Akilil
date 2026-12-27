@@ -35,7 +35,7 @@ class CommunityPostCreated implements ShouldBroadcastNow
         return [
             'id'         => $p->id,
             'channel_id' => $p->channel_id,
-            'author'     => $p->author ? ['id'=>$p->author->id,'name'=>$p->author->name] : null,
+            'author'     => \App\Http\Resources\CommunityPostResource::author($p->author),
             'content'    => $p->content,
             'created_at' => $p->created_at?->toIso8601String(),
         ];

@@ -101,4 +101,33 @@ class CommunityApiTest extends TestCase
             'reason'      => 'spam',
         ]);
     }
+
+    public function test_people_can_heart_answer_and_delete_posts(): void
+    {
+        $other = User::factory()->create(['role' => 'user', 'name' => 'Hana Bekele']);
+        $post = $this->actingAs($this->user)->postJson("/api/community/channels/{$this->channel->id}/posts", ['content' => 'Hello'])
+            ->assertCreated()->assertJsonPath('is_mine', true)->json('id');
+
+        $this->actingAs($other);
+        // Two taps count once.
+        $this->postJson("/api/community/posts/{$post}/like", ['liked' => true])->assertOk()->assertJsonPath('likes_count', 1);
+        $this->postJson("/api/community/posts/{$post}/like", ['liked' => true])->assertOk()->assertJsonPath('likes_count', 1);
+        $comment = $this->postJson("/api/community/posts/{$post}/comments", ['content' => 'You are not alone'])
+            ->assertCreated()->assertJsonPath('author.name', 'Hana')->json('id');
+
+        $this->getJson("/api/community/channels/{$this->channel->id}/posts")->assertOk()
+            ->assertJsonPath('data.0.likes_count', 1)->assertJsonPath('data.0.comments_count', 1)
+            ->assertJsonPath('data.0.liked', true)->assertJsonPath('data.0.is_mine', false);
+        $this->postJson("/api/community/posts/{$post}/like", ['liked' => false])->assertOk()->assertJsonPath('likes_count', 0);
+
+        // Only your own can be deleted; anyone can report.
+        $this->deleteJson("/api/community/posts/{$post}")->assertNotFound();
+        $this->actingAs($this->user);
+        $this->getJson("/api/community/posts/{$post}/comments")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.is_mine', false);
+        $this->deleteJson("/api/community/comments/{$comment}")->assertNotFound();
+        $this->postJson("/api/community/comments/{$comment}/report", ['reason' => 'spam'])->assertCreated()->assertJsonPath('post_id', $post);
+        $this->assertDatabaseHas('community_reports', ['subject_type' => \App\Models\CommunityComment::class, 'subject_id' => $comment]);
+        $this->deleteJson("/api/community/posts/{$post}")->assertOk();
+        $this->getJson("/api/community/channels/{$this->channel->id}/posts")->assertOk()->assertJsonCount(0, 'data');
+    }
 }

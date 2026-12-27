@@ -110,7 +110,7 @@ void _openNotice(WidgetRef ref, GoRouter router, Map<String, dynamic> data) {
   final auth = ref.read(authControllerProvider);
   if (auth.mustApply) {
     // Probably the decision on their application; the router does the rest.
-    auth.refreshMe().ignore();
+    auth.refreshUser().ignore();
     return;
   }
   final id = data['appointment_id'];

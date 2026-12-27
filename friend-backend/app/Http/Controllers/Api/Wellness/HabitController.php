@@ -17,8 +17,9 @@ class HabitController extends Controller
     {
         $habits = Habit::where('user_id', $request->user()->id)
             ->where('is_archived', false)
-            ->with(['logs' => fn ($q) => $q->orderByDesc('log_date')->limit(7)])
-            ->orderBy('id')
+            // Enough days for a streak of a year.
+            ->with(['logs' => fn ($q) => $q->where('log_date', '>=', now()->subDays(370)->toDateString())->orderByDesc('log_date')])
+            ->orderBy('id')->limit(100)
             ->get();
         return response()->json(['data' => HabitResource::collection($habits)->resolve($request)]);
     }
@@ -29,14 +30,14 @@ class HabitController extends Controller
             ['user_id' => $request->user()->id],
             $request->validated()
         ));
-        return response()->json((new HabitResource($habit))->toArray($request), 201);
+        return response()->json((new HabitResource($habit->fresh()->load('logs')))->toArray($request), 201);
     }
 
     public function update(UpdateHabitRequest $request, int $id): JsonResponse
     {
         $habit = Habit::where('user_id', $request->user()->id)->findOrFail($id);
         $habit->update($request->validated());
-        return response()->json((new HabitResource($habit->fresh()))->toArray($request));
+        return response()->json((new HabitResource($habit->fresh()->load('logs')))->toArray($request));
     }
 
     public function destroy(Request $request, int $id): JsonResponse

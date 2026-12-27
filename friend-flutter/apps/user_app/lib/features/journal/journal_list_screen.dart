@@ -8,7 +8,9 @@ import 'package:core/core.dart';
 
 import '../../l10n/app_locale.dart';
 import '../brand/freud_art.dart';
+import '../charts/trend_chart.dart';
 import '../core_data/seed_data.dart';
+import 'mood_analytics_screen.dart';
 
 final _journalProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
@@ -192,57 +194,54 @@ class _ThisWeekMoodCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final series =
-        (data['series'] as List? ?? const []).cast<Map<String, dynamic>>();
-    if (series.isEmpty) return const SizedBox.shrink();
-    final week = series.length <= 7
-        ? series
-        : series.sublist(series.length - 7);
-    final prior = series.length > 7
-        ? series.sublist(series.length - 14, series.length - 7)
-        : <Map<String, dynamic>>[];
-
-  final weekAvgs = week
-        .map((e) => (e['avg'] as num?)?.toDouble())
-        .whereType<double>()
-        .toList();
-    final priorAvgs = prior
-        .map((e) => (e['avg'] as num?)?.toDouble())
-        .whereType<double>()
-        .toList();
-
-    final weekMean = weekAvgs.isEmpty
-        ? null
-        : weekAvgs.reduce((a, b) => a + b) / weekAvgs.length;
-    final priorMean = priorAvgs.isEmpty
-        ? null
-        : priorAvgs.reduce((a, b) => a + b) / priorAvgs.length;
+    // By date, not by position: this week is the last seven days, however
+    // many of them have a mood.
+    final today = DateUtils.dateOnly(DateTime.now());
+    final points = moodPoints(data);
+    int age(TrendPoint p) => today.difference(DateUtils.dateOnly(p.day)).inHours ~/ 24;
+    final week = points.where((p) => age(p) < 7).toList();
+    final prior = points.where((p) => age(p) >= 7 && age(p) < 14).toList();
+    double? mean(List<TrendPoint> days) =>
+        days.isEmpty ? null : days.fold(0.0, (sum, p) => sum + p.value) / days.length;
+    final weekMean = mean(week);
+    final priorMean = mean(prior);
+    if (weekMean == null) {
+      return CandyCard(
+        onTap: () => context.push('/mood'),
+        child: Row(
+          children: [
+            const Icon(Icons.mood_rounded, color: FriendColors.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(trx('No mood logged this week. Tap to add one.', 'በዚህ ሳምንት ስሜት አልተመዘገበም። ለመጨመር ይንኩ።'),
+                  style: Theme.of(context).textTheme.bodyMedium),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: FriendColors.textMuted),
+          ],
+        ),
+      );
+    }
 
     var summary = strings.journalMoodSummary;
-    if (weekMean != null) {
-      if (weekMean >= 5.5) {
-        summary = strings.journalMoodSummary;
-      } else if (weekMean >= 4) {
-        summary = strings.journalMoodSteady;
-      } else if (weekMean >= 2.5) {
-        summary = strings.journalMoodMixed;
-      } else {
-        summary = strings.journalMoodTough;
-      }
+    if (weekMean < 2.5) {
+      summary = strings.journalMoodTough;
+    } else if (weekMean < 4) {
+      summary = strings.journalMoodMixed;
+    } else if (weekMean < 5.5) {
+      summary = strings.journalMoodSteady;
     }
 
-    int? trendPercent;
-    if (weekMean != null && priorMean != null && priorMean > 0) {
-      trendPercent =
-          (((weekMean - priorMean) / priorMean) * 100).round().abs();
-    }
-
-    final spots = <FlSpot>[];
-    for (var i = 0; i < weekAvgs.length; i++) {
-      spots.add(FlSpot(i.toDouble(), weekAvgs[i]));
-    }
+    final change = priorMean == null ? null : weekMean - priorMean;
+    final trend = switch (change) {
+      null => null,
+      > 0.3 => trx('Better than last week', 'ካለፈው ሳምንት የተሻለ'),
+      < -0.3 => trx('Harder than last week', 'ካለፈው ሳምንት የከበደ'),
+      _ => trx('About the same as last week', 'እንደ ባለፈው ሳምንት ገደማ'),
+    };
+    final spots = [for (final p in week) FlSpot(6.0 - age(p), p.value)];
 
     return CandyCard(
+      onTap: () => context.push('/mood/analytics'),
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -257,9 +256,9 @@ class _ThisWeekMoodCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(summary, style: Theme.of(context).textTheme.titleMedium),
-                    if (trendPercent != null) ...[
+                    if (trend != null) ...[
                       const SizedBox(height: 4),
-                      Text(strings.moodWeekTrend(trendPercent), style: Theme.of(context).textTheme.bodySmall),
+                      Text(trend, style: Theme.of(context).textTheme.bodySmall),
                     ],
                   ],
                 ),
@@ -270,6 +269,8 @@ class _ThisWeekMoodCard extends StatelessWidget {
                   height: 40,
                   child: LineChart(
                     LineChartData(
+                      minX: 0,
+                      maxX: 6,
                       minY: 1,
                       maxY: 7,
                       gridData: const FlGridData(show: false),
@@ -279,8 +280,7 @@ class _ThisWeekMoodCard extends StatelessWidget {
                       lineBarsData: [
                         LineChartBarData(
                           spots: spots,
-                          isCurved: true,
-                          barWidth: 2.5,
+                          barWidth: 2,
                           color: FriendColors.primary,
                           dotData: const FlDotData(show: false),
                           belowBarData: BarAreaData(

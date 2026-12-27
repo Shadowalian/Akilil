@@ -22,7 +22,7 @@ final _clientDossierProvider = FutureProvider.autoDispose
   final dio = ref.read(dioProvider);
   final apptsRes = await dio.get<Map<String, dynamic>>(
     '/professional/appointments',
-    queryParameters: {'per_page': 100},
+    queryParameters: {'per_page': 100, 'client_id': clientUserId},
   );
   final all = ((apptsRes.data?['data'] as List?) ?? const [])
       .cast<Map<String, dynamic>>();

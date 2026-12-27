@@ -22,6 +22,7 @@ class LiveFeedController extends ChangeNotifier {
   final Dio _dio;
   final int streamId;
   final Duration pollInterval;
+  late Duration _pause = pollInterval;
 
   static const _maxVisible = 150;
 
@@ -59,9 +60,13 @@ class LiveFeedController extends ChangeNotifier {
   /// Like bursts from other people (count per burst).
   Stream<int> get likes => _likes.stream;
 
-  void start() {
-    _poll();
-    _pollTimer ??= Timer.periodic(pollInterval, (_) => _poll());
+  void start() => _poll();
+
+  /// The server asks for longer pauses when many are watching.
+  void _pollAgain() {
+    _pollTimer?.cancel();
+    if (_disposed || _removed || _state.isOver) return;
+    _pollTimer = Timer(_pause, _poll);
   }
 
   Future<void> _poll() async {
@@ -92,18 +97,18 @@ class LiveFeedController extends ChangeNotifier {
         _localLikes = _pendingLikes;
       }
       _primed = true;
-      if (_state.isOver) _pollTimer?.cancel();
+      if (data['poll_ms'] case final num ms) _pause = Duration(milliseconds: ms.toInt().clamp(1000, 60000));
       _notify();
     } on DioException catch (e) {
       final body = e.response?.data;
       if (e.response?.statusCode == 403 && body is Map && body['code'] == 'removed') {
         _removed = true;
-        _pollTimer?.cancel();
         _notify();
       }
       // Anything else: a dropped poll. The next tick retries.
     } finally {
       _busy = false;
+      _pollAgain();
     }
   }
 

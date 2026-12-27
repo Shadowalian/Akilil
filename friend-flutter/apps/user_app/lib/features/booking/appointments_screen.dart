@@ -1,17 +1,20 @@
 import 'package:friend_user/l10n/tr.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:core/core.dart';
+import '../auth/auth_controller.dart';
 import '../messaging/conversations_screen.dart';
 import 'join_state.dart';
+import 'rate_session.dart';
 
 final _appointmentsProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   ref.keepFresh();
   final dio = ref.read(dioProvider);
-  final res = await dio.get<Map<String, dynamic>>('/appointments');
+  final res = await dio.get<Map<String, dynamic>>('/appointments', queryParameters: {'per_page': 100});
   return ((res.data?['data'] as List?) ?? const [])
       .cast<Map<String, dynamic>>();
 });
@@ -168,10 +171,10 @@ class _UpcomingCard extends ConsumerWidget {
     try {
       await ref.read(dioProvider).put('/appointments/${appt['id']}/cancel');
       ref.invalidate(_appointmentsProvider);
-    } catch (_) {
+    } on DioException catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr("Couldn't cancel. Check your connection and try again."))),
+          SnackBar(content: Text(apiErrorMessage(e.response?.data, tr("Couldn't cancel. Check your connection and try again.")))),
         );
       }
     }
@@ -308,6 +311,18 @@ class _PastRow extends ConsumerWidget {
     final proName = '${pro?['name'] ?? tr('Listener')}';
     final proProfileId = pro?['profile_id'] ?? pro?['professional_profile_id'];
     final proUserId = (appt['professional_user_id'] as num?)?.toInt();
+    final rating = ((appt['review'] as Map?)?['rating'] as num?)?.toInt();
+    // Only the person who booked can rate, once.
+    final canRate = status == 'completed' && rating == null && appt['user_id'] == ref.watch(currentUserProvider)?.id;
+
+    Future<void> rate() async {
+      final id = (appt['id'] as num).toInt();
+      if (!await rateSession(context, appointmentId: id, name: proName) || !context.mounted) return;
+      ref.invalidate(_appointmentsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(trx('Thank you for telling us.', 'ስለነገሩን እናመሰግናለን።'))),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
@@ -328,10 +343,19 @@ class _PastRow extends ConsumerWidget {
                       trx('${formatMoney(appt['refunded_cents'] as num, appt['currency'] as String?)} refunded',
                           '${formatMoney(appt['refunded_cents'] as num, appt['currency'] as String?)} ተመልሷል'),
                     if (awaitsProfessional(appt)) trx('Not answered', 'ምላሽ አላገኘም'),
-                    if (status != 'cancelled' && status != 'completed' && joinStateOf(appt) == JoinState.ended) tr('Ended'),
+                    if (status == 'no_show') trx('Missed', 'አልተካሄደም'),
+                    if (status != 'cancelled' && status != 'completed' && joinStateOf(appt) == JoinState.ended) trx('Ended', 'አብቅቷል'),
+                    if (rating != null) trx('You gave $rating of 5', '$rating ከ5 ሰጥተዋል'),
                   ].join(' · '),
                   style: theme.textTheme.bodySmall,
                 ),
+                if (canRate)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 40)),
+                    onPressed: rate,
+                    icon: const Icon(Icons.star_border_rounded, size: 20),
+                    label: Text(trx('Rate this session', 'ለቆይታው ደረጃ ይስጡ')),
+                  ),
               ],
             ),
           ),

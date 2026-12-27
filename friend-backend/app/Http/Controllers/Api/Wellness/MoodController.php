@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Api\Wellness;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Wellness\StoreMoodLogRequest;
 use App\Http\Resources\MoodLogResource;
+use App\Models\JournalEntry;
 use App\Models\MoodLog;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class MoodController extends Controller
 {
@@ -38,46 +38,65 @@ class MoodController extends Controller
     }
 
     /**
-     * GET /api/mood-logs/analytics?group_by=day|week|month&from=&to=
-     * Returns average mood score per bucket — feeds the Flutter chart.
+     * GET /api/mood-logs/analytics?group_by=day|week|month&days= (or from=&to=)
+     * Average mood per day, week or month, on the person's own calendar.
+     * Counts the check-ins and the moods given with journal entries.
      */
     public function analytics(Request $request): JsonResponse
     {
         $request->validate([
             'group_by' => ['required', 'in:day,week,month'],
+            'days'     => ['nullable', 'integer', 'min:1', 'max:366'],
             'from'     => ['nullable', 'date'],
             'to'       => ['nullable', 'date', 'after_or_equal:from'],
         ]);
 
-        $userId = $request->user()->id;
+        $user = $request->user();
+        $zone = $user->calendarZone();
         $groupBy = $request->input('group_by', 'day');
-        $from    = $request->input('from') ? CarbonImmutable::parse($request->input('from')) : CarbonImmutable::now()->subMonths(3);
-        $to      = $request->input('to')   ? CarbonImmutable::parse($request->input('to'))   : CarbonImmutable::now();
-
-        // MySQL DATE_FORMAT works for day/week; for week we use YEARWEEK.
-        $bucket = match ($groupBy) {
-            'day'   => "DATE(logged_at)",
-            'week'  => "CONCAT(YEAR(logged_at), '-W', LPAD(WEEK(logged_at, 3), 2, '0'))",
-            'month' => "DATE_FORMAT(logged_at, '%Y-%m')",
+        $to = $request->input('to') ? CarbonImmutable::parse($request->input('to')) : CarbonImmutable::now();
+        $from = match (true) {
+            (bool) $request->input('from') => CarbonImmutable::parse($request->input('from')),
+            (bool) $request->input('days') => $to->setTimezone($zone)->startOfDay()->subDays((int) $request->input('days') - 1)->utc(),
+            default => $to->subMonths(3),
         };
 
-        $rows = DB::table('mood_logs')
-            ->selectRaw("$bucket AS bucket, AVG(mood_score) AS avg_score, COUNT(*) AS samples")
-            ->where('user_id', $userId)
-            ->whereBetween('logged_at', [$from, $to])
-            ->groupBy('bucket')
-            ->orderBy('bucket')
-            ->get();
+        $moods = MoodLog::where('user_id', $user->id)->whereBetween('logged_at', [$from, $to])
+            ->get(['mood_score', 'logged_at'])->toBase()->map(fn ($m) => [(int) $m->mood_score, $m->logged_at])
+            ->concat(JournalEntry::where('user_id', $user->id)->whereNotNull('mood_score')->whereBetween('created_at', [$from, $to])
+                ->get(['mood_score', 'created_at'])->toBase()->map(fn ($m) => [(int) $m->mood_score, $m->created_at]))
+            ->map(fn ($m) => [$m[0], CarbonImmutable::parse($m[1])->setTimezone($zone)]);
+
+        $format = ['day' => 'Y-m-d', 'week' => 'o-\\WW', 'month' => 'Y-m'][$groupBy];
+        $series = $moods->groupBy(fn ($m) => $m[1]->format($format))->sortKeys()->map(fn ($group, $bucket) => [
+            'bucket'    => (string) $bucket,
+            'date'      => $group->min(fn ($m) => $m[1]->toDateString()),
+            'avg_score' => $avg = round($group->avg(fn ($m) => $m[0]), 2),
+            'avg'       => $avg,
+            'samples'   => $group->count(),
+            'count'     => $group->count(),
+        ])->values();
 
         return response()->json([
             'group_by' => $groupBy,
-            'from'     => $from->toDateString(),
-            'to'       => $to->toDateString(),
-            'series'   => $rows->map(fn ($r) => [
-                'bucket'     => $r->bucket,
-                'avg_score'  => round((float) $r->avg_score, 2),
-                'samples'    => (int) $r->samples,
-            ]),
+            'from'     => $from->setTimezone($zone)->toDateString(),
+            'to'       => $to->setTimezone($zone)->toDateString(),
+            'avg'      => $moods->isEmpty() ? null : round($moods->avg(fn ($m) => $m[0]), 2),
+            'streak'   => $this->streak($moods->map(fn ($m) => $m[1]->toDateString())->flip()->all(), CarbonImmutable::now($zone)),
+            'series'   => $series,
         ]);
+    }
+
+    /** Days in a row with a mood, up to today (or yesterday, if today is still open). */
+    private function streak(array $days, CarbonImmutable $day): int
+    {
+        if (! isset($days[$day->toDateString()])) {
+            $day = $day->subDay();
+        }
+        for ($n = 0; isset($days[$day->toDateString()]); $n++) {
+            $day = $day->subDay();
+        }
+
+        return $n;
     }
 }

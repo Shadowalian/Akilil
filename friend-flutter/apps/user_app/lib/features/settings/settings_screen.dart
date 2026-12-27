@@ -57,7 +57,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           section(tr('Your care team'), [
             ...team.when(
               loading: () => const [Padding(padding: EdgeInsets.all(20), child: LinearProgressIndicator(minHeight: 2))],
-              error: (_, _) => const [ListTile(title: Text("Couldn't load your care team"))],
+              error: (_, _) => [ListTile(title: Text(trx("Couldn't load your care team", 'የእንክብካቤ ቡድንዎን መጫን አልተቻለም')))],
               data: (list) => list.isEmpty
                   ? [
                       ListTile(
@@ -65,7 +65,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         title: Text(tr('No one yet')),
                         subtitle: Text(tr('Find a professional who fits you')),
                         trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => context.push('/'),
+                        onTap: () => context.go('/'),
                       ),
                     ]
                   : [
@@ -99,6 +99,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onTap: () => context.push('/settings/switch-therapist'),
                       ),
                     ],
+            ),
+          ]),
+          section(tr('Account'), [
+            FriendMenuTile(
+              icon: Icons.badge_outlined,
+              title: trx('My details', 'የእኔ መረጃ'),
+              subtitle: trx('Name, phone and date of birth', 'ስም፣ ስልክ እና የትውልድ ቀን'),
+              onTap: () => context.push('/my-details'),
             ),
           ]),
           section(tr('Payments'), [

@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Notifications\PasswordResetCodeNotification;
 use App\Services\TwoFactorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -73,5 +74,35 @@ class PasswordAndTwoFactorTest extends TestCase
 
         $this->postJson('/api/auth/2fa/challenge', ['challenge_token' => $res->json('challenge_token'), 'code' => $svc->currentCode($secret)])
             ->assertOk()->assertJsonStructure(['token', 'user' => ['id']]);
+    }
+
+    public function test_two_step_sign_in_can_be_set_up_used_with_a_recovery_code_and_turned_off(): void
+    {
+        $user = User::factory()->create(['email' => 'two@step.test', 'password' => Hash::make('correct-9')]);
+        $svc = app(TwoFactorService::class);
+        $this->actingAs($user);
+        $secret = $this->postJson('/api/auth/2fa/setup')->assertOk()->assertJsonPath('enabled', false)->json('secret');
+        $codes = $this->postJson('/api/auth/2fa/confirm', ['code' => $svc->currentCode($secret), 'password' => 'correct-9'])
+            ->assertOk()->json('recovery_codes');
+
+        // It is on: the app lets them in, and the key is not shown again.
+        $me = $this->getJson('/api/me')->assertOk()->assertJsonPath('two_factor_enabled', true);
+        $this->assertNotNull($me->json('totp_confirmed_at'));
+        $this->postJson('/api/auth/2fa/setup')->assertOk()->assertJsonPath('secret', null)->assertJsonPath('enabled', true);
+
+        $login = fn () => $this->postJson('/api/auth/login', ['email' => 'two@step.test', 'password' => 'correct-9'])->json('challenge_token');
+        // A typo doesn't mean starting again.
+        $t = $login();
+        $this->postJson('/api/auth/2fa/challenge', ['challenge_token' => $t, 'code' => '000000'])->assertJsonValidationErrors('code');
+        $this->postJson('/api/auth/2fa/challenge', ['challenge_token' => $t, 'recovery_code' => $codes[0]])->assertOk()->assertJsonStructure(['token']);
+        // Each works once, and guessing ends the attempt.
+        $t = $login();
+        foreach (range(1, 5) as $_) {
+            $this->postJson('/api/auth/2fa/challenge', ['challenge_token' => $t, 'recovery_code' => $codes[0]])->assertJsonValidationErrors('code');
+        }
+        $this->postJson('/api/auth/2fa/challenge', ['challenge_token' => $t, 'recovery_code' => $codes[1]])->assertJsonValidationErrors('challenge_token');
+
+        $this->postJson('/api/auth/2fa/disable', ['code' => $svc->currentCode($secret), 'password' => 'correct-9'])->assertOk();
+        $this->getJson('/api/me')->assertJsonPath('two_factor_enabled', false);
     }
 }

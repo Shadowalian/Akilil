@@ -25,6 +25,12 @@ class _JournalEditorScreenState extends ConsumerState<JournalEditorScreen> {
   int? _mood;
   bool _busy = false;
   bool _loading = false;
+  bool _failed = false;
+
+  /// What is already on the server, to know whether leaving loses anything.
+  String _saved = '|';
+
+  bool get _changed => '${_title.text.trim()}|${_body.text.trim()}' != _saved;
 
   @override
   void initState() {
@@ -32,19 +38,32 @@ class _JournalEditorScreenState extends ConsumerState<JournalEditorScreen> {
     if (widget.entryId != null) _load();
   }
 
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
     try {
       final dio = ref.read(dioProvider);
       final res = await dio.get<Map<String, dynamic>>('/journal-entries/${widget.entryId}');
       final data = res.data?['data'] as Map<String, dynamic>? ?? res.data ?? const {};
+      if (!mounted) return;
       setState(() {
         _title.text = data['title'] as String? ?? '';
         _body.text = data['content'] as String? ?? '';
         _mood = (data['mood_score'] as num?)?.toInt();
+        _saved = '${_title.text.trim()}|${_body.text.trim()}';
       });
     } catch (_) {
-      // Will show empty editor if load fails; the user can re-type.
+      // Never an empty editor over a saved entry: saving would wipe it.
+      _failed = true;
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -71,16 +90,37 @@ class _JournalEditorScreenState extends ConsumerState<JournalEditorScreen> {
         await dio.put('/journal-entries/${widget.entryId}', data: payload);
       }
       if (!mounted) return;
-      context.canPop() ? context.pop(true) : context.go('/journal');
+      _leave();
     } on DioException catch (e) {
       if (!mounted) return;
-      final msg = e.response?.data is Map
-          ? ((e.response!.data['message'] ?? tr('Save failed')) as String)
-          : tr('Save failed.');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiErrorMessage(e.response?.data, tr('Save failed.')))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _leave() {
+    _saved = '${_title.text.trim()}|${_body.text.trim()}';
+    context.canPop() ? context.pop(true) : context.go('/journal');
+  }
+
+  /// Leaving with unsaved writing asks first.
+  Future<void> _back() async {
+    if (_changed) {
+      final drop = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(trx('Leave without saving?', 'ሳያስቀምጡ ይውጡ?')),
+          content: Text(trx('What you wrote will be lost.', 'የጻፉት ይጠፋል።')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(trx('Leave', 'ውጣ'))),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(trx('Keep writing', 'መጻፌን ልቀጥል'))),
+          ],
+        ),
+      );
+      if (drop != true || !mounted) return;
+    }
+    _leave();
   }
 
   Future<void> _delete() async {
@@ -100,11 +140,16 @@ class _JournalEditorScreenState extends ConsumerState<JournalEditorScreen> {
         ],
       ),
     );
-    if (ok != true) return;
-    final dio = ref.read(dioProvider);
-    await dio.delete('/journal-entries/${widget.entryId}');
-    if (!mounted) return;
-    context.canPop() ? context.pop(true) : context.go('/journal');
+    if (ok != true || !mounted) return;
+    try {
+      await ref.read(dioProvider).delete('/journal-entries/${widget.entryId}');
+      if (mounted) _leave();
+    } on DioException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(apiErrorMessage(e.response?.data, trx("Couldn't delete it. Try again.", 'መሰረዝ አልተቻለም። እንደገና ይሞክሩ።')))),
+      );
+    }
   }
 
   @override
@@ -115,6 +160,36 @@ class _JournalEditorScreenState extends ConsumerState<JournalEditorScreen> {
       );
     }
 
+    if (_failed) {
+      return FriendTabScaffold(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(padding: EdgeInsets.fromLTRB(8, 8, 0, 0), child: FriendBackButton()),
+            Expanded(
+              child: FriendEmptyState(
+                icon: Icons.cloud_off_outlined,
+                title: trx("Couldn't open this entry", 'ይህን ጽሑፍ መክፈት አልተቻለም'),
+                message: tr('Check your connection and try again.'),
+                ctaLabel: tr('Try again'),
+                onCta: _load,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: _editor(context),
+    );
+  }
+
+  Widget _editor(BuildContext context) {
     return FriendTabScaffold(
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -125,7 +200,7 @@ class _JournalEditorScreenState extends ConsumerState<JournalEditorScreen> {
               alignment: Alignment.centerLeft,
               child: IconButton(
                 icon: const Icon(Icons.arrow_back_rounded, size: 24),
-                onPressed: () => context.pop(),
+                onPressed: _back,
               ),
             ),
           ),

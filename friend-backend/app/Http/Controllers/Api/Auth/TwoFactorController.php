@@ -23,12 +23,15 @@ class TwoFactorController extends Controller
      * Generates a fresh secret and returns the otpauth:// URL for QR.
      * Does NOT enable 2FA yet — user must call /confirm with a valid code.
      *
-     * If 2FA is already enabled, just return the existing secret (so
-     * the user can re-display QR after re-installing their authenticator).
+     * Once 2FA is on the secret is never shown again: whoever holds an
+     * unlocked phone could copy it. Turn it off and on to move phones.
      */
     public function setup(\Illuminate\Http\Request $request): JsonResponse
     {
         $user = $request->user();
+        if ($user->totp_enabled) {
+            return response()->json(['secret' => null, 'otpauth_url' => null, 'enabled' => true]);
+        }
         if (! $user->totp_secret) {
             $user->totp_secret = $this->twoFactor->generateSecret();
             $user->save();
@@ -37,7 +40,7 @@ class TwoFactorController extends Controller
         return response()->json([
             'secret'       => $user->totp_secret,
             'otpauth_url'  => $this->twoFactor->otpAuthUrl($user->email, $user->totp_secret),
-            'enabled'      => (bool) $user->totp_enabled,
+            'enabled'      => false,
         ]);
     }
 
@@ -105,7 +108,8 @@ class TwoFactorController extends Controller
      */
     public function challenge(TwoFactorChallengeRequest $request): JsonResponse
     {
-        $challenge = Cache::pull("2fa-challenge:{$request->string('challenge_token')->toString()}");
+        $key = "2fa-challenge:{$request->string('challenge_token')->toString()}";
+        $challenge = Cache::get($key);
         if (! $challenge) {
             throw ValidationException::withMessages(['challenge_token' => ['Expired or invalid.']]);
         }
@@ -131,8 +135,13 @@ class TwoFactorController extends Controller
         }
 
         if (! $valid) {
+            // A typo may be corrected; guessing may not.
+            $tries = ($challenge['tries'] ?? 0) + 1;
+            $tries >= 5 ? Cache::forget($key) : Cache::put($key, ['tries' => $tries] + $challenge, now()->addMinutes(5));
             throw ValidationException::withMessages(['code' => ['Invalid code or recovery code.']]);
         }
+
+        Cache::forget($key);
 
         if ($usedRecoveryIndex !== null) {
             // Burn the used recovery code.

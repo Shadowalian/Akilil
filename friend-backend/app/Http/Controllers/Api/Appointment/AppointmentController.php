@@ -39,7 +39,7 @@ class AppointmentController extends Controller
         private EarningsService $earnings,
     ) {}
 
-    private const WITH = ['client', 'professional', 'dependent', 'recipe', 'participants'];
+    private const WITH = ['client', 'professional', 'dependent', 'recipe', 'participants', 'review'];
 
     /**
      * GET /api/appointments
@@ -81,7 +81,7 @@ class AppointmentController extends Controller
      */
     public function show(Request $request, int $id): JsonResponse
     {
-        $appt = Appointment::with([...self::WITH, 'callSession', 'review'])->findOrFail($id);
+        $appt = Appointment::with([...self::WITH, 'callSession'])->findOrFail($id);
         $this->authorizeAccess($request->user(), $appt);
         return response()->json((new AppointmentResource($appt))->toArray($request));
     }
@@ -233,7 +233,9 @@ class AppointmentController extends Controller
         $appt = DB::transaction(function () use ($request, $id) {
             $appt = $this->lockForAnswer($request->user(), $id);
             $walkIn = $appt->kind === 'listening_request';
-            abort_if(! $walkIn && $appt->scheduled_at->isPast(), 422, 'The time of this request has passed.');
+            // A walk-in is dated the minute it was sent; an hour later nobody is waiting any more.
+            $lastChance = $walkIn ? $appt->scheduled_at->copy()->addHour() : $appt->scheduled_at;
+            abort_if($lastChance->isPast(), 422, 'The time of this request has passed.');
 
             $appt->update([
                 'status'       => 'confirmed',

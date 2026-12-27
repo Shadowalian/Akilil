@@ -203,10 +203,10 @@ class S {
       : 'Spiritual Psychiatry · Psychiatry · Cooking';
   String get filters => _am ? 'ማጣሪያ' : 'Filters';
   String get noMatches =>
-      _am ? 'በዚህ ዘርፍ እስካሁን የሚስማማ ባለሙያ የለም' : 'No matches in this path yet';
+      _am ? 'በዚህ ዘርፍ እስካሁን የሚስማማ ባለሙያ የለም' : 'No professionals here yet';
   String get tryAnotherPillar => _am
       ? 'ሌላ ዘርፍ ይሞክሩ፣ ወይም ማጣሪያውን ያስፉ።'
-      : 'Try another Akilil pillar or widen filters.';
+      : 'Try another kind of support, or use fewer filters.';
   String get adjustFilters => _am ? 'ማጣሪያውን ይቀይሩ' : 'Adjust filters';
   String get couldntLoadPros =>
       _am ? 'ባለሙያዎችን ማሳየት አልተቻለም' : "Couldn't load professionals";
@@ -232,6 +232,9 @@ class S {
   String get chipPsychologists => _am ? 'የሥነ-ልቦና ባለሙያዎች' : 'Psychologists';
   String get chipCounselors => _am ? 'አማካሪዎች' : 'Counselors';
   String priceEtb(int amount) => _am ? '$amount ብር' : '$amount ETB';
+
+  /// What a session costs; nothing to pay reads "Free", not "0 ETB".
+  String costEtb(int amount) => amount <= 0 ? free : priceEtb(amount);
 
   String prosSectionTitle(String slug) {
     switch (slug) {
@@ -308,6 +311,11 @@ class S {
   String get join => _am ? 'ይቀላቀሉ' : 'Join';
   String get videoTherapy => _am ? 'የቪዲዮ ቀጠሮ' : 'Video therapy';
   String startsIn(int hours, int minutes) {
+    if (hours >= 24) {
+      final days = hours ~/ 24;
+      if (_am) return days == 1 ? 'ከ1 ቀን በኋላ ይጀምራል' : 'ከ$days ቀናት በኋላ ይጀምራል';
+      return days == 1 ? 'Starts in 1 day' : 'Starts in $days days';
+    }
     if (_am) {
       if (hours > 0) {
         return 'ከ$hours ሰዓት ከ$minutes ደቂቃ በኋላ ይጀምራል';
@@ -402,8 +410,8 @@ class S {
   String get serviceFee => _am ? 'የአገልግሎት ክፍያ' : 'Service fee';
   String get akililWallet => _am ? 'የአኪሊል ሂሳብዎ' : 'Akilil wallet';
   String get changePayment => _am ? 'ይቀይሩ' : 'Change';
-  String get statReviews => _am ? 'ግምገማዎች' : 'reviews';
-  String get statSessions => _am ? 'ክፍለ ጊዜዎች' : 'sessions';
+  String statReviews(int n) => _am ? (n == 1 ? 'ግምገማ' : 'ግምገማዎች') : (n == 1 ? 'review' : 'reviews');
+  String statSessions(int n) => _am ? (n == 1 ? 'ክፍለ ጊዜ' : 'ክፍለ ጊዜዎች') : (n == 1 ? 'session' : 'sessions');
   String get statExperience => _am ? 'የሥራ ልምድ' : 'experience';
   String yrsExperience(int years) =>
       _am ? '$years ዓመት' : '$years yrs';
@@ -435,9 +443,6 @@ class S {
   String get journalMoodSteady => _am ? 'የተረጋጋ' : 'Steady';
   String get journalMoodMixed => _am ? 'ተቀላቅሏል' : 'Mixed';
   String get journalMoodTough => _am ? 'ከባድ ሳምንት' : 'Tough week';
-  String moodWeekTrend(int percent) => _am
-      ? 'ካለፈው ሳምንት ጋር ሲነጻጸር $percent%'
-      : '$percent% vs last week';
   String sharedWith(String name) =>
       _am ? 'ለ$name ተጋርቷል' : 'Shared with $name';
   String get sharedWithCareTeam =>
