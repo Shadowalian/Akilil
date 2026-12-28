@@ -97,10 +97,34 @@
           <p data-am="ከቆይታዎ በፊት እናስታውስዎታለን። አንዴ መንካት ወደ ክፍሉ ያስገባዎታል።">We remind you before it starts. One tap takes you into the room.</p>
         </li>
       </ol>
-      <div class="phones">
-        <img src="app/today.webp" width="585" height="1194" loading="lazy" alt="The Akilil home page: a lakeside view of Addis Ababa, the next session and a mood check." data-am-alt="የአኪሊል መነሻ ገጽ፦ የአዲስ አበባ የሐይቅ ዳር እይታ፣ ቀጣዩ ቆይታና የስሜት መመዝገቢያ።">
-        <img src="app/book.webp" width="585" height="1194" loading="lazy" alt="Booking a session: choose video, voice or chat, then a day and a time." data-am-alt="ቆይታ ማስያዝ፦ ቪዲዮ፣ ድምፅ ወይም ጽሑፍ፣ ከዚያ ቀንና ሰዓት።">
-        <img src="app/goals.webp" width="585" height="1194" loading="lazy" alt="Goals with woven progress bars." data-am-alt="በጥበብ ንድፍ የሚታይ የግቦች እድገት።">
+      <div class="tour" id="tour">
+        <div>
+          <h2 data-am="አፕሊኬሽኑን ይመልከቱ">Look around the app</h2>
+          <div class="which" role="group" aria-label="Which app" data-am-label="የትኛው አፕሊኬሽን">
+            <button type="button" data-app="c" aria-pressed="true" data-am="አኪሊል">Akilil</button><button type="button" data-app="p" aria-pressed="false" data-am="አኪሊል ፕሮ">Akilil Pro</button>
+          </div>
+          <div class="tabs" data-for="c">
+            <button type="button" data-screen="c1" aria-pressed="true"><b data-am="መነሻ">Home</b><span data-am="ቀጣዩ ቆይታዎና የዛሬ ስሜትዎ።">Your next session and how you feel today.</span></button>
+            <button type="button" data-screen="c2" aria-pressed="false"><b data-am="ያስሱ">Explore</b><span data-am="በስም፣ በቋንቋ ወይም በሚረዱበት ጉዳይ ሰው ይፈልጉ።">Find someone by name, language or what they help with.</span></button>
+            <button type="button" data-screen="c3" aria-pressed="false"><b data-am="ቀጠሮዎች">Sessions</b><span data-am="ያስያዙት ሁሉ፣ ለመቀላቀል ዝግጁ።">Everything you have booked, ready to join.</span></button>
+            <button type="button" data-screen="c4" aria-pressed="false"><b data-am="ማስታወሻ">Journal</b><span data-am="የግል ማስታወሻ፣ በየምሽቱ ከአንድ ጥያቄ ጋር።">Private notes, with a question each evening.</span></button>
+            <button type="button" data-screen="c5" aria-pressed="false"><b data-am="መገለጫ">Profile</b><span data-am="ቤተሰብ፣ የደህንነት እቅድ፣ ግቦችና ቅንብሮች።">Family, safety plan, goals and settings.</span></button>
+          </div>
+          <div class="tabs" data-for="p" hidden>
+            <button type="button" data-screen="p1" aria-pressed="false"><b data-am="ዛሬ">Today</b><span data-am="ቀጣዩ ማን እንደሆነና ቀኑ እንዴት እየሄደ እንዳለ።">Who is next, and how the day is going.</span></button>
+            <button type="button" data-screen="p2" aria-pressed="false"><b data-am="ቆይታዎች">Sessions</b><span data-am="የሚመጡ ደንበኞች፣ በአንድ መንካት ወደ ክፍሉ።">Upcoming clients, with one tap into the room.</span></button>
+            <button type="button" data-screen="p3" aria-pressed="false"><b data-am="ቡድኖች">Groups</b><span data-am="የጋበዟቸው ሰዎች ብቻ የሚያዩዋቸው የግል ቡድኖች።">Private groups that only the people you invite can see.</span></button>
+            <button type="button" data-screen="p4" aria-pressed="false"><b data-am="የጊዜ ሰሌዳ">Schedule</b><span data-am="የሥራ ሰዓትዎ፣ ዕረፍትዎና የእረፍት ቀናትዎ።">The hours you work, your breaks and time off.</span></button>
+            <button type="button" data-screen="p5" aria-pressed="false"><b data-am="መገለጫ">Profile</b><span data-am="ደንበኞችዎ፣ ዋጋዎ፣ የቀጥታ ስርጭትና ክፍያዎችዎ።">Your clients, price, live broadcasts and payouts.</span></button>
+          </div>
+        </div>
+        <div class="stage">
+          <div class="phone">
+            <img id="screen" src="app/c1-en.webp" width="585" height="1194" alt="Akilil: Home">
+            <div class="dock" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <a class="btn" id="open-app" href="https://13-140-131-249.sslip.io/" data-am="አኪሊልን ይክፈቱ">Open Akilil</a>
+        </div>
       </div>
     </div>
   </section>

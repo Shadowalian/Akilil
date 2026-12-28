@@ -81,10 +81,23 @@ a { color: var(--blue); }
 .steps li { counter-increment: step; padding-left: 56px; position: relative; }
 .steps li::before { content: counter(step); position: absolute; left: 0; top: -4px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #E5EEFC; color: var(--deep); font-weight: 900; }
 .steps p { margin-top: 6px; color: var(--soft); }
-.phones { display: flex; justify-content: center; gap: 36px; margin-top: 64px; height: clamp(380px, 44vw, 520px); }
-.phones img, .pair img { width: 290px; border: 9px solid var(--ink); border-radius: 40px; background: var(--ink); }
-.phones img { align-self: flex-start; }
-.phones img:nth-child(odd) { margin-top: 56px; }
+.tour { display: grid; grid-template-columns: 1fr minmax(0, 420px); align-items: center; gap: 64px; margin-top: 88px; padding: 80px 0 96px; border-top: 1px solid var(--line); }
+.which { display: inline-flex; margin-top: 28px; padding: 5px; border-radius: 16px; background: #EBEFF4; }
+.which button { min-height: 46px; padding: 8px 22px; border: 0; border-radius: 12px; background: none; color: var(--soft); font: 800 1.05rem Nunito, Ethiopic, sans-serif; cursor: pointer; }
+.which [aria-pressed=true] { background: #fff; color: var(--ink); box-shadow: 0 2px 0 #CBD5E1; }
+.tabs { display: grid; gap: 6px; margin-top: 20px; }
+.tabs[hidden] { display: none; }
+.tabs button { display: grid; gap: 2px; padding: 12px 18px; border: 0; border-radius: 16px; background: none; color: var(--soft); font: 500 1.05rem/1.45 Nunito, Ethiopic, sans-serif; text-align: left; cursor: pointer; }
+.tabs b { color: var(--ink); font-weight: 800; font-size: 1.2rem; }
+.tabs button:hover { background: var(--ground); }
+.tabs [aria-pressed=true] { background: #E5EEFC; }
+.tabs [aria-pressed=true] b { color: var(--deep); }
+.stage { display: grid; justify-items: center; gap: 28px; }
+.phone { position: relative; width: min(100%, 340px); border: 10px solid var(--ink); border-radius: 46px; background: var(--ink); overflow: hidden; }
+.phone img { width: 100%; aspect-ratio: 585 / 1194; border-radius: 36px; }
+.dock { position: absolute; inset: auto 0 0; height: 9.4%; display: flex; }
+.dock i { flex: 1; cursor: pointer; }
+.pair img { width: 290px; border: 9px solid var(--ink); border-radius: 40px; background: var(--ink); }
 
 .between { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 64px; padding-block: 104px; }
 .between dl { margin-top: 32px; }
@@ -118,13 +131,15 @@ footer nav a:hover { color: var(--blue); text-decoration: underline; }
   .links { display: none; }
   .lang { margin-left: auto; }
   .people, .between, .close { padding-block: 64px; }
-  .people ul, .steps { grid-template-columns: 1fr; gap: 32px; margin-top: 32px; }
+  .people ul, .steps { grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 32px; }
   .people li { display: grid; grid-template-columns: 64px 1fr; gap: 20px; }
   .tile { margin: 0; }
   .inside { padding-top: 64px; }
-  .phones { justify-content: flex-start; gap: 20px; height: auto; margin: 44px -24px 0; padding: 0 24px 48px; overflow-x: auto; scroll-snap-type: x mandatory; }
-  .phones img { flex: none; width: 250px; margin: 0 !important; scroll-snap-align: center; }
-  .between { grid-template-columns: 1fr; gap: 44px; }
+  .tour { grid-template-columns: minmax(0, 1fr); gap: 36px; margin-top: 56px; padding: 56px 0 64px; }
+  .tabs { display: flex; gap: 8px; margin-inline: -24px; padding: 4px 24px; overflow-x: auto; }
+  .tabs button { flex: none; padding: 10px 16px; background: var(--ground); }
+  .tabs span { display: none; }
+  .between { grid-template-columns: minmax(0, 1fr); gap: 44px; }
   .pair { justify-content: center; }
   .pro .wrap { flex-direction: column; align-items: flex-start; gap: 32px; padding-block: 56px 64px; }
 }
