@@ -12,10 +12,30 @@
   var open = document.getElementById('open-app');
   open.dataset.enC = open.dataset.en;
   open.dataset.amC = open.dataset.am;
+  picture.addEventListener('load', function () { picture.style.opacity = ''; });
+  // Once the phone is near, fetch the other screens of the same app.
+  function fetchRest() {
+    for (var i = 1; i < 6; i++) new Image().src = 'app/' + shown[0] + i + '-' + (root.lang === 'am' ? 'am' : 'en') + '.webp';
+  }
+  var near = false;
+  if (window.IntersectionObserver) {
+    var watch = new IntersectionObserver(function (seen) {
+      if (!seen[0].isIntersecting) return;
+      watch.disconnect();
+      near = true;
+      fetchRest();
+    });
+    watch.observe(picture);
+  }
   function show(id) {
     var app = id[0], am = root.lang === 'am';
     shown = id;
-    picture.src = 'app/' + id + '-' + (am ? 'am' : 'en') + '.webp';
+    var file = 'app/' + id + '-' + (am ? 'am' : 'en') + '.webp';
+    if (picture.getAttribute('src') !== file) {
+      // Never leave the last screen under a new name while this one loads.
+      picture.style.opacity = '0';
+      picture.src = file;
+    }
     document.querySelectorAll('[data-screen]').forEach(function (b) {
       var on = b.dataset.screen === id;
       b.setAttribute('aria-pressed', String(on));
@@ -27,6 +47,7 @@
     open.dataset.en = app === 'c' ? open.dataset.enC : 'Open Akilil Pro';
     open.dataset.am = app === 'c' ? open.dataset.amC : 'አኪሊል ፕሮን ይክፈቱ';
     open.textContent = am ? open.dataset.am : open.dataset.en;
+    if (near) fetchRest();
   }
   document.querySelectorAll('[data-screen]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.screen); }); });
   document.querySelectorAll('[data-app]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.app + '1'); }); });

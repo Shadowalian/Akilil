@@ -93,8 +93,8 @@ a { color: var(--blue); }
 .tabs [aria-pressed=true] { background: #E5EEFC; }
 .tabs [aria-pressed=true] b { color: var(--deep); }
 .stage { display: grid; justify-items: center; gap: 28px; }
-.phone { position: relative; width: min(100%, 340px); border: 10px solid var(--ink); border-radius: 46px; background: var(--ink); overflow: hidden; }
-.phone img { width: 100%; aspect-ratio: 585 / 1194; border-radius: 36px; }
+.phone { position: relative; width: min(100%, 340px); border: 10px solid var(--ink); border-radius: 46px; background: linear-gradient(var(--ground), var(--ground)) content-box, var(--ink); overflow: hidden; }
+.phone img { transition: opacity .15s; background: var(--ground); width: 100%; aspect-ratio: 585 / 1194; border-radius: 36px; }
 .dock { position: absolute; inset: auto 0 0; height: 9.4%; display: flex; }
 .dock i { flex: 1; cursor: pointer; }
 .pair img { width: 290px; border: 9px solid var(--ink); border-radius: 40px; background: var(--ink); }
