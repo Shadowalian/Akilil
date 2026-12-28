@@ -68,7 +68,12 @@
   pause.addEventListener('click', function () { film.paused ? film.play().catch(function () {}) : film.pause(); });
   pause.hidden = false;
   named();
-  if (!still && !saving) film.play().catch(function () {});
+  // Start only once it can run to the end without stopping; the photograph stands in until then.
+  if (!still && !saving) {
+    film.addEventListener('canplaythrough', function () { film.play().catch(function () {}); }, { once: true });
+    film.preload = 'auto';
+    film.load();
+  }
 
   // Let it go: the words lift off the page like steam. They are never stored or sent.
   var page = document.getElementById('page'), mind = document.getElementById('mind');
