@@ -18,6 +18,16 @@
     for (var i = 1; i < 6; i++) new Image().src = 'app/' + shown[0] + i + '-' + (root.lang === 'am' ? 'am' : 'en') + '.webp';
   }
   var near = false;
+  // Pictures further down wait until someone is close, so the film gets a slow line to itself.
+  function fill(e) { if (e.dataset.src) { e.src = e.dataset.src; e.removeAttribute('data-src'); } }
+  var waiting = document.querySelectorAll('img[data-src]');
+  if (!window.IntersectionObserver) waiting.forEach(fill);
+  else {
+    var close = new IntersectionObserver(function (seen) {
+      seen.forEach(function (s) { if (s.isIntersecting) { close.unobserve(s.target); fill(s.target); } });
+    }, { rootMargin: '500px' });
+    waiting.forEach(function (e) { close.observe(e); });
+  }
   if (window.IntersectionObserver) {
     var watch = new IntersectionObserver(function (seen) {
       if (!seen[0].isIntersecting) return;
@@ -31,7 +41,8 @@
     var app = id[0], am = root.lang === 'am';
     shown = id;
     var file = 'app/' + id + '-' + (am ? 'am' : 'en') + '.webp';
-    if (picture.getAttribute('src') !== file) {
+    if (picture.dataset.src) picture.dataset.src = file;
+    else if (picture.getAttribute('src') !== file) {
       // Never leave the last screen under a new name while this one loads.
       picture.style.opacity = '0';
       picture.src = file;
@@ -53,27 +64,73 @@
   document.querySelectorAll('[data-app]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.app + '1'); }); });
   document.querySelectorAll('.dock i').forEach(function (spot, i) { spot.addEventListener('click', function () { show(shown[0] + (i + 1)); }); });
 
-  // The film: plays by itself only where that is welcome, and can always be paused.
-  var film = document.getElementById('film'), pause = document.getElementById('pause');
+  // The film: five short scenes. The first streams at once; each next one loads while the last plays.
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var saving = navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ''));
+  var box = document.getElementById('film'), pause = document.getElementById('pause');
+  var SCENES = ['1-sunrise', '4-coffee', '2-friends', '3-lake', '5-akilil'];
+  // Slow lines still get the film, in a lighter version.
+  var slow = navigator.connection && (navigator.connection.saveData || /2g|3g/.test(navigator.connection.effectiveType || ''));
+  var size = window.matchMedia && matchMedia('(max-width: 760px)').matches ? '-tall' : slow ? '-lite' : '';
+  var clips = [], loaded = [], now = 0, layer = 1, halted = still, changing = false;
+  function play(v) { var p = v.play(); if (p) p.catch(function () {}); }
   function named() {
-    var am = root.lang === 'am', on = !film.paused;
-    pause.classList.toggle('playing', on);
-    pause.setAttribute('aria-label', on ? (am ? 'ፊልሙን ያቁሙ' : 'Pause the film') : (am ? 'ፊልሙን ያጫውቱ' : 'Play the film'));
+    var am = root.lang === 'am';
+    pause.classList.toggle('playing', !halted);
+    pause.setAttribute('aria-label', halted ? (am ? 'ፊልሙን ያጫውቱ' : 'Play the film') : (am ? 'ፊልሙን ያቁሙ' : 'Pause the film'));
   }
-  film.muted = true;
-  film.addEventListener('playing', function () { film.classList.add('ready'); named(); });
-  film.addEventListener('pause', named);
-  pause.addEventListener('click', function () { film.paused ? film.play().catch(function () {}) : film.pause(); });
+  function next() {
+    var v = clips[now], to = (now + 1) % SCENES.length;
+    if (halted || changing || !loaded[to] || !v.duration || v.duration - v.currentTime > .95) return;
+    changing = true;
+    var w = clips[to];
+    w.currentTime = 0;
+    w.style.zIndex = ++layer;
+    play(w);
+    w.classList.add('on');
+    now = to;
+    setTimeout(function () { v.pause(); v.classList.remove('on'); changing = false; }, 1000);
+  }
+  function follow(v, i) {
+    v.muted = true;
+    v.addEventListener('timeupdate', next);
+    v.addEventListener('ended', next);
+    function done() {
+      if (loaded[i]) return;
+      loaded[i] = true;
+      if (i + 1 < SCENES.length) fetchScene(i + 1);
+      next();
+    }
+    if (v.readyState > 3) done(); else v.addEventListener('canplaythrough', done);
+  }
+  function fetchScene(i) {
+    var v = document.createElement('video'), src = 'film/' + SCENES[i] + size + '.mp4';
+    v.muted = v.playsInline = true;
+    v.setAttribute('muted', '');
+    v.setAttribute('playsinline', '');
+    v.tabIndex = -1;
+    v.preload = 'auto';
+    clips[i] = v;
+    follow(v, i);
+    box.appendChild(v);
+    if (!i) { v.src = src; return; }
+    // Whole scene first, so it never stops halfway on a slow line.
+    fetch(src).then(function (r) { if (!r.ok) throw 0; return r.blob(); })
+      .then(function (b) { v.src = URL.createObjectURL(b); }, function () { v.src = src; });
+  }
+  fetchScene(0);
+  clips[0].addEventListener('playing', function () { clips[0].classList.add('on'); });
+  if (!still) play(clips[0]);
+  // Some phones refuse to start a film until the first touch.
+  ['pointerdown', 'scroll', 'keydown'].forEach(function (e) {
+    addEventListener(e, function () { if (!halted && clips[now].paused && !clips[now].ended) play(clips[now]); }, { once: true, passive: true });
+  });
+  pause.addEventListener('click', function () {
+    halted = !halted;
+    if (halted) clips[now].pause(); else if (clips[now].ended) next(); else play(clips[now]);
+    named();
+  });
   pause.hidden = false;
   named();
-  // Start only once it can run to the end without stopping; the photograph stands in until then.
-  if (!still && !saving) {
-    film.addEventListener('canplaythrough', function () { film.play().catch(function () {}); }, { once: true });
-    film.preload = 'auto';
-    film.load();
-  }
 
   // Let it go: the words lift off the page like steam. They are never stored or sent.
   var page = document.getElementById('page'), mind = document.getElementById('mind');

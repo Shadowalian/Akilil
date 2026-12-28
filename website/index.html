@@ -39,13 +39,10 @@
   <section class="hero">
     <div class="film">
       <picture>
-        <source media="(max-width: 760px)" srcset="film/tall.webp">
-        <img src="film/wide.webp" width="1920" height="1080" fetchpriority="high" alt="A hand in a white cotton sleeve pours coffee from a black clay jebena into two small cups. An empty stool waits behind them." data-am-alt="ነጭ የጥጥ ልብስ የለበሰ እጅ ከጀበና ወደ ሁለት ሲኒዎች ቡና ይቀዳል። ከኋላ ባዶ በርጩማ ይጠብቃል።">
+        <source media="(max-width: 760px)" srcset="film/first-tall.webp">
+        <img src="film/first.webp" width="1280" height="720" fetchpriority="high" alt="A film: the sun rises over the Ethiopian highlands, coffee is poured, two friends sit among yellow daisies, a reed boat rests on a lake, and the sun becomes the Akilil logo." data-am-alt="ፊልም፦ ፀሐይ በኢትዮጵያ ተራሮች ላይ ትወጣለች፣ ቡና ይቀዳል፣ ሁለት ጓደኞች በአደይ አበባ መካከል ተቀምጠዋል፣ ታንኳ በሐይቅ ላይ፣ ፀሐይዋም የአኪሊል አርማ ትሆናለች።">
       </picture>
-      <video id="film" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1">
-        <source media="(max-width: 760px)" src="film/tall.mp4" type="video/mp4">
-        <source src="film/wide.mp4" type="video/mp4">
-      </video>
+      <div id="film" aria-hidden="true"></div>
       <button type="button" id="pause" hidden aria-label="Pause the film" data-am-label="ፊልሙን ያቁሙ"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="on" d="M8 5h3v14H8zM14 5h3v14h-3z"/><path class="off" d="M8 5l11 7-11 7z"/></svg></button>
     </div>
     <div class="wrap">
@@ -64,17 +61,17 @@ Let’s talk.</h1>
     <h2 data-am="ማንን ማናገር ይችላሉ">Who you can talk to</h2>
     <ul>
       <li>
-        <img src="photos/talk.webp" width="895" height="1120" loading="lazy" alt="Two carved stools by a window, one with a notebook on it." data-am-alt="በመስኮት አጠገብ ሁለት በርጩማዎች፣ በአንዱ ላይ ማስታወሻ ደብተር።">
+        <img data-src="photos/talk.webp" width="895" height="1120" alt="Two carved stools by a window, one with a notebook on it." data-am-alt="በመስኮት አጠገብ ሁለት በርጩማዎች፣ በአንዱ ላይ ማስታወሻ ደብተር።">
         <h3 data-am="የሥነ-ልቦና ባለሙያዎችና የአእምሮ ሐኪሞች">Therapists and psychiatrists</h3>
         <p data-am="ለጭንቀት፣ ለድብርት፣ ለእንቅልፍ፣ ለቤተሰብ ወይም ብቻዎን ለተሸከሙት ማንኛውም ነገር። ቡድናችን እያንዳንዱን ማመልከቻ ያጣራል።">For anxiety, low mood, sleep, family, or anything you have been carrying alone. Our team checks every application.</p>
       </li>
       <li>
-        <img src="photos/faith.webp" width="895" height="1120" loading="lazy" alt="Hands resting in the lap of someone wrapped in white cotton." data-am-alt="ነጠላ የለበሰ ሰው እጆቹን በጭኑ ላይ አሳርፎ።">
+        <img data-src="photos/faith.webp" width="895" height="1120" alt="Hands resting in the lap of someone wrapped in white cotton." data-am-alt="ነጠላ የለበሰ ሰው እጆቹን በጭኑ ላይ አሳርፎ።">
         <h3 data-am="እምነትን የሚረዱ አማካሪዎች">Faith-aware counsellors</h3>
         <p data-am="እምነትዎን የሚያከብር፣ ከጸሎትዎ ጋር የሚሄድ ምክር ሲፈልጉ።">For when you want advice that respects what you believe and can sit beside your prayers.</p>
       </li>
       <li>
-        <img src="photos/cook.webp" width="895" height="1120" loading="lazy" alt="Hands stirring a red stew in a black clay pot." data-am-alt="በሸክላ ድስት ወጥ የሚያማስሉ እጆች።">
+        <img data-src="photos/cook.webp" width="895" height="1120" alt="Hands stirring a red stew in a black clay pot." data-am-alt="በሸክላ ድስት ወጥ የሚያማስሉ እጆች።">
         <h3 data-am="ሼፎች">Chefs</h3>
         <p data-am="በቀጥታ አብረው ያብስሉ፤ የምግብ አሰራሩ አስቀድሞ ይላክልዎታል።">Cook along live, with the recipe sent ahead. Some days it helps to make something with your hands.</p>
       </li>
@@ -105,7 +102,7 @@ Let’s talk.</h1>
     <div class="tour" id="tour">
       <div class="stage">
         <div class="phone">
-          <img id="screen" src="app/c2-en.webp" width="585" height="1194" loading="lazy" alt="Akilil: Explore">
+          <img id="screen" data-src="app/c2-en.webp" width="585" height="1194" alt="Akilil: Explore">
           <div class="dock" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         </div>
       </div>
@@ -156,7 +153,7 @@ Let’s talk.</h1>
   </section>
 
   <section class="close">
-    <img src="photos/after.webp" width="1920" height="1080" loading="lazy" alt="Later that afternoon: two stools side by side and two empty coffee cups on the tray." data-am-alt="ከሰዓት በኋላ፦ ጎን ለጎን ሁለት በርጩማዎችና ሁለት ባዶ ሲኒዎች።">
+    <img data-src="photos/after.webp" width="1920" height="1080" alt="Later that afternoon: two stools side by side and two empty coffee cups on the tray." data-am-alt="ከሰዓት በኋላ፦ ጎን ለጎን ሁለት በርጩማዎችና ሁለት ባዶ ሲኒዎች።">
     <div class="wrap"><div class="words">
       <h2 data-am="ዝግጁ ሲሆኑ ይምጡ።">Come when you’re ready.</h2>
       <a class="btn" href="https://13-140-131-249.sslip.io/" data-am="ቆይታ ያስይዙ">Book a session</a>
