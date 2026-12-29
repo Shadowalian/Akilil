@@ -27,6 +27,11 @@ class UnconfiguredGateway implements PaymentGateway
         throw new GatewayException(self::MESSAGE);
     }
 
+    public function accepts(string $currency): bool
+    {
+        return false;
+    }
+
     public function createCheckoutSession(
         int $amountCents,
         string $currency,

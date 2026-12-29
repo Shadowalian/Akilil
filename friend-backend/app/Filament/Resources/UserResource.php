@@ -216,7 +216,7 @@ class UserResource extends Resource
             $action::make('reactivate')
                 ->icon('heroicon-o-arrow-uturn-left')
                 ->color('success')
-                ->visible(fn (User $record) => $record->deleted_at !== null)
+                ->visible(fn (User $record) => $record->deleted_at !== null && $record->account_deleted_at === null)
                 ->requiresConfirmation()
                 ->action(fn (User $record) => Money::attempt(fn () => $ops()->reactivate($record), 'Account reactivated')),
         ];

@@ -60,6 +60,7 @@ class User extends Authenticatable implements FilamentUser
             'last_seen_at'      => 'datetime',
             'totp_confirmed_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
+            'account_deleted_at' => 'datetime',
         ];
     }
 

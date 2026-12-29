@@ -24,6 +24,11 @@ class FakeGateway implements PaymentGateway, PayoutGateway
         return true;
     }
 
+    public function accepts(string $currency): bool
+    {
+        return true;
+    }
+
     public function createCheckoutSession(
         int $amountCents,
         string $currency,

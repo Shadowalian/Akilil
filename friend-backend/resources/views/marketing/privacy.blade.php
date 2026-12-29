@@ -23,7 +23,7 @@
                     ['Why we store it', 'To match you with the right person, to let you pick up where you left off, and to keep the platform safe. Nothing else. We do not build advertising profiles.'],
                     ['Who can see your writing', 'Your journal: only you. Your session messages: you and the professional you were talking to. Our staff can only open a conversation when you report a safety problem, and only the part you point us at.'],
                     ['What we never do', 'Sell your data. Hand it to advertisers. Use your words to train an AI model. Tell your family, your employer or anyone else that you use Akilil.'],
-                    ['Deleting everything', 'Delete your account in the app and your journal, messages and profile go within 30 days. We keep only the minimum payment records the law requires us to keep.'],
+                    ['Deleting everything', 'Delete your account in the app, under Settings, or on the delete-account page. Your journal, messages and profile are removed then. We keep only the minimum payment records the law requires us to keep.'],
                     ['Where the data lives', 'Encrypted in transit and at rest, on servers we control. If we ever move to a different country or provider, we will tell you before it happens, not afterwards.'],
                     ['Children', 'Akilil is for people 18 and over. If we learn an account belongs to someone younger, we close it and delete the data.'],
                     ['Questions or requests', 'Ask us for a copy of your data, a correction, or a deletion through the contact page. We answer within 30 days, usually much sooner.'],

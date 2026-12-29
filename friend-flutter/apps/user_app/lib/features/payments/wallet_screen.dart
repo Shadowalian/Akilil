@@ -43,6 +43,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   late int _topupCents = widget.neededCents == null ? 100000 : math.max(widget.neededCents!, 100);
   bool _busy = false;
 
+  /// Paying with a Visa or Mastercard from abroad, charged in US dollars.
+  bool _abroad = false;
+
   static const _presets = [50000, 100000, 200000, 500000];
 
   /// The server takes 1 to 100,000 ETB at a time.
@@ -50,6 +53,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   static String _etb(int cents) =>
       '${NumberFormat(cents % 100 == 0 ? '#,###' : '#,##0.00').format(cents / 100)} ETB';
+
+  /// What a card is charged, rounded up to the cent just as the server does.
+  static String _usd(int cents, int rate) => NumberFormat.simpleCurrency(name: 'USD').format((cents * 100 / rate).ceil() / 100);
 
   Future<void> _pickAmount() async {
     final ctrl = TextEditingController();
@@ -89,6 +95,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     setState(() => _topupCents = cents);
   }
 
+  /// Birr cents per US dollar, or null while foreign cards cannot be used.
+  int? get _cardRate => (ref.read(_walletProvider).valueOrNull?['card_birr_cents_per_usd'] as num?)?.toInt();
+
   void _refresh() {
     ref.invalidate(_walletProvider);
     ref.invalidate(_transactionsProvider);
@@ -112,11 +121,15 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   Future<void> _topUp() async {
     if (_busy) return;
+    final abroad = _abroad && _cardRate != null;
     setState(() => _busy = true);
     try {
       final res = await withBirthDate(
         context,
-        () => ref.read(dioProvider).post<Map<String, dynamic>>('/wallet/topup', data: {'amount_cents': _topupCents}),
+        () => ref.read(dioProvider).post<Map<String, dynamic>>('/wallet/topup', data: {
+              'amount_cents': _topupCents,
+              if (abroad) 'method': 'international_card',
+            }),
         why: birthDateForMoney,
       );
       if (!mounted) return;
@@ -178,7 +191,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     final wallet = ref.watch(_walletProvider);
     final transactions = ref.watch(_transactionsProvider);
     final s = ref.watch(stringsProvider);
-    final presetLabel = s.topUpAmount(_etb(_topupCents));
+    final rate = _cardRate;
+    final abroad = _abroad && rate != null;
+    final presetLabel = abroad
+        ? trx('Pay ${_usd(_topupCents, rate)} by card', 'በካርድ ${_usd(_topupCents, rate)} ይክፈሉ')
+        : s.topUpAmount(_etb(_topupCents));
 
     return Scaffold(
       backgroundColor: FriendColors.background,
@@ -255,6 +272,40 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 ),
               ],
             ),
+            if (rate != null) ...[
+              const SizedBox(height: 22),
+              Text(
+                trx('How do you want to pay?', 'እንዴት መክፈል ይፈልጋሉ?'),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(color: FriendColors.textPrimary),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _AmountChip(
+                    label: trx('In birr, from Ethiopia', 'በብር፣ ከኢትዮጵያ'),
+                    selected: !abroad,
+                    onTap: () => setState(() => _abroad = false),
+                  ),
+                  _AmountChip(
+                    label: trx('Visa or Mastercard, from abroad', 'ቪዛ ወይም ማስተርካርድ፣ ከውጭ አገር'),
+                    selected: abroad,
+                    onTap: () => setState(() => _abroad = true),
+                  ),
+                ],
+              ),
+              if (abroad) ...[
+                const SizedBox(height: 10),
+                Text(
+                  trx(
+                    'Your card is charged ${_usd(_topupCents, rate)} and your wallet gets ${_etb(_topupCents)}. 1 US dollar = ${_etb(rate)}.',
+                    'ከካርድዎ ${_usd(_topupCents, rate)} ይቀነሳል፤ ወደ ቦርሳዎ ${_etb(_topupCents)} ይገባል። 1 የአሜሪካ ዶላር = ${_etb(rate)}።',
+                  ),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: FriendColors.textPrimary),
+                ),
+              ],
+            ],
             const SizedBox(height: 28),
             Text(
               s.activity,

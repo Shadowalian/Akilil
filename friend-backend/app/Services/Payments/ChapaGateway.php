@@ -48,6 +48,26 @@ class ChapaGateway implements PaymentGateway, PayoutGateway
         return ! self::isLiveKey($this->secretKey);
     }
 
+    /**
+     * Chapa opens a checkout in any currency, even one no payment method is
+     * switched on for, so ask which methods this account really has.
+     */
+    public function accepts(string $currency): bool
+    {
+        $currency = strtoupper($currency);
+
+        return (bool) Cache::remember("chapa-accepts:{$this->name()}:{$currency}", now()->addMinutes(10), function () use ($currency) {
+            try {
+                $rows = $this->get('/payments/methods', timeout: 6)->json('data');
+            } catch (GatewayException) {
+                return 0;
+            }
+
+            return (int) collect(is_array($rows) ? $rows : [])->contains(fn ($m) => ($m['can_process_payments'] ?? false)
+                && collect($m['supported_currencies'][$currency]['countries'] ?? [])->contains(fn ($c) => $c['is_enabled'] ?? false));
+        });
+    }
+
     public function createCheckoutSession(
         int $amountCents,
         string $currency,
@@ -225,9 +245,9 @@ class ChapaGateway implements PaymentGateway, PayoutGateway
             ->withHeaders(['Idempotency-Key' => $idempotencyKey])->post($path, $body));
     }
 
-    private function get(string $path, array $query = []): Response
+    private function get(string $path, array $query = [], int $timeout = 20): Response
     {
-        return $this->send(fn (PendingRequest $http) => $http->get($path, $query));
+        return $this->send(fn (PendingRequest $http) => $http->timeout($timeout)->get($path, $query));
     }
 
     /** @param  callable(PendingRequest): Response  $call */

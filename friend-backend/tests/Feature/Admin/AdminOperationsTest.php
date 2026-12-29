@@ -157,6 +157,23 @@ class AdminOperationsTest extends TestCase
         $this->getJson('/api/platform-status')->assertOk()->assertJson(['registrations_open' => false]);
     }
 
+    public function test_an_admin_sets_and_changes_the_dollar_rate(): void
+    {
+        config(['akilil.currency' => 'ETB']);
+        $client = User::factory()->create();
+        $rate = fn () => $this->actingAs($client)->getJson('/api/me/wallet')->assertOk()->json('card_birr_cents_per_usd');
+        $this->assertNull($rate());
+
+        // Typed in birr, kept in cents, shown again in birr.
+        foreach (['150.25' => 15025, '160' => 16000, '0' => null] as $typed => $expected) {
+            $this->actingAs($this->staff('admin'));
+            Livewire::test(PlatformSettings::class)
+                ->set('data.akilil__cards__birr_cents_per_usd', $typed)->call('save')->assertHasNoErrors();
+            Livewire::test(PlatformSettings::class)->assertSet('data.akilil__cards__birr_cents_per_usd', (float) $typed);
+            $this->assertSame($expected, $rate());
+        }
+    }
+
     public function test_audit_log_never_stores_secrets(): void
     {
         $this->actingAs($this->staff('admin'));

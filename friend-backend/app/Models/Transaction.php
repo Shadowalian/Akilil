@@ -14,7 +14,7 @@ class Transaction extends Model
 
     protected $fillable = [
         'wallet_id', 'user_id', 'type', 'status',
-        'amount_cents', 'currency', 'fee_cents_currency', 'fee_cents',
+        'amount_cents', 'currency', 'charged_cents', 'charged_currency', 'fee_cents_currency', 'fee_cents',
         'gateway', 'gateway_reference', 'gateway_payload',
         'reference_type', 'reference_id',
         'failure_reason', 'processed_at',
@@ -24,6 +24,7 @@ class Transaction extends Model
     {
         return [
             'amount_cents'   => 'integer',
+            'charged_cents'  => 'integer',
             'fee_cents'      => 'integer',
             'gateway_payload'=> 'array',
             'processed_at'   => 'datetime',

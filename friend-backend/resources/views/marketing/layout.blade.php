@@ -131,6 +131,7 @@
                 <p class="text-body-sm font-semibold uppercase tracking-wide text-friend-text-muted">Legal</p>
                 <ul class="mt-3 space-y-2 text-body-md">
                     <li><a href="{{ route('privacy') }}" class="text-friend-text-secondary hover:text-friend-primary-deep">Privacy</a></li>
+                    <li><a href="{{ route('delete-account') }}" class="text-friend-text-secondary hover:text-friend-primary-deep">Delete account</a></li>
                     <li><a href="{{ route('terms') }}" class="text-friend-text-secondary hover:text-friend-primary-deep">Terms</a></li>
                 </ul>
             </div>

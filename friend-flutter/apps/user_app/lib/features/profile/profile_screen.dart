@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:friend_user/l10n/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,6 +41,55 @@ class ProfileScreen extends ConsumerWidget {
       if (ok != true) return;
       await ref.read(authControllerProvider).logout();
       if (context.mounted) context.go(AppRoutes.login);
+    }
+
+    Future<void> deleteAccount() async {
+      final password = TextEditingController();
+      final code = TextEditingController();
+      final needsCode = user?.totpEnabled == true;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('Delete account?')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(tr('This removes your journal, messages and profile. Payment records stay, without your name.')),
+              const SizedBox(height: 12),
+              TextField(controller: password, obscureText: true, decoration: InputDecoration(labelText: tr('Password'))),
+              if (needsCode) ...[
+                const SizedBox(height: 8),
+                TextField(controller: code, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('Authenticator code'))),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(tr('Delete account')),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) {
+        password.dispose();
+        code.dispose();
+        return;
+      }
+      try {
+        await ref.read(authControllerProvider).deleteAccount(password: password.text, code: code.text);
+        if (context.mounted) context.go(AppRoutes.login);
+      } on DioException catch (e) {
+        if (!context.mounted) return;
+        final data = e.response?.data;
+        final message = data is Map && data['message'] is String ? data['message'] as String : tr('Could not delete the account.');
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      } finally {
+        password.dispose();
+        code.dispose();
+      }
     }
 
     // Scrolls across the full width (not just the centred column), with the
@@ -199,6 +249,7 @@ class ProfileScreen extends ConsumerWidget {
           FriendListGroup(
             children: [
               FriendMenuTile(icon: Icons.logout_rounded, title: s.logOut, destructive: true, onTap: signOut),
+              FriendMenuTile(icon: Icons.delete_outline_rounded, title: tr('Delete account'), destructive: true, onTap: deleteAccount),
             ],
           ),
         ],

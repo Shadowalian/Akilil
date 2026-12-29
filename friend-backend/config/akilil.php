@@ -75,6 +75,12 @@ return [
         'max_group_seat_cents' => (int) env('AKILIL_MAX_GROUP_SEAT_CENTS', 200000),
     ],
 
+    // Visa and Mastercard from abroad: charged in USD, credited in birr at
+    // this rate (birr cents for one dollar). 0 = off. Set in Platform settings.
+    'cards' => [
+        'birr_cents_per_usd' => (int) env('AKILIL_BIRR_CENTS_PER_USD', 0),
+    ],
+
     // Switches the admin team can flip at runtime (Settings page).
     'registrations_open'        => (bool) env('AKILIL_REGISTRATIONS_OPEN', true),
     'professional_signups_open' => (bool) env('AKILIL_PRO_SIGNUPS_OPEN', true),

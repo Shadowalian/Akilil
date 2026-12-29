@@ -31,15 +31,16 @@ class AdminOperations
     /**
      * Staff cancel a booking. The client always gets back everything they
      * paid that has not already been refunded, and any earning the
-     * professional booked for it is reversed.
+     * professional booked for it is reversed. $leaving is closing their
+     * account, so they are not written to.
      */
-    public function cancelBooking(Appointment $appt, string $reason): int
+    public function cancelBooking(Appointment $appt, string $reason, ?User $leaving = null): int
     {
         if (! in_array($appt->status, ['pending', 'confirmed', 'rescheduled', 'in_progress'], true)) {
             throw new \DomainException('This booking can no longer be cancelled.');
         }
 
-        return DB::transaction(function () use ($appt, $reason) {
+        return DB::transaction(function () use ($appt, $reason, $leaving) {
             $appt = Appointment::whereKey($appt->id)->lockForUpdate()->firstOrFail();
             $refund = max(0, (int) $appt->price_cents - (int) $appt->refunded_cents);
 
@@ -58,11 +59,12 @@ class AdminOperations
 
             $when = $appt->scheduled_at?->format('M j, g:i A');
             $money = $refund > 0 ? ' '.$this->money($refund, $appt->currency).' is back in your wallet.' : '';
-            $appt->client?->notify(new AdminMessageNotification(
+            $tell = fn (?User $u) => $u && $u->id !== $leaving?->id ? $u : null;
+            $tell($appt->client)?->notify(new AdminMessageNotification(
                 'Your session was cancelled',
                 "Your session on {$when} was cancelled by Akilil support. Reason: {$reason}.{$money}",
             ));
-            $appt->professional?->notify(new AdminMessageNotification(
+            $tell($appt->professional)?->notify(new AdminMessageNotification(
                 'A session was cancelled',
                 "Your session on {$when} was cancelled by Akilil support. Reason: {$reason}.",
             ));
@@ -72,13 +74,13 @@ class AdminOperations
     }
 
     /** Staff cancel a group meeting: every reserved seat is refunded. */
-    public function cancelGroupMeeting(TherapyGroupMeeting $meeting, string $reason): int
+    public function cancelGroupMeeting(TherapyGroupMeeting $meeting, string $reason, ?User $leaving = null): int
     {
         if ($meeting->status !== 'scheduled') {
             throw new \DomainException('Only a scheduled meeting can be cancelled.');
         }
 
-        return DB::transaction(function () use ($meeting, $reason) {
+        return DB::transaction(function () use ($meeting, $reason, $leaving) {
             $refunded = 0;
             $meeting->update(['status' => 'cancelled']);
             foreach ($meeting->reservedSeats()->with('user')->get() as $seat) {
@@ -93,10 +95,13 @@ class AdminOperations
                         .($seat->price_cents > 0 ? ' Your seat has been refunded to your wallet.' : ''),
                 ));
             }
-            $meeting->group?->professional?->notify(new AdminMessageNotification(
-                'Your group meeting was cancelled',
-                "Akilil support cancelled \"{$meeting->group->title}\". Reason: {$reason}. Everyone was refunded.",
-            ));
+            $host = $meeting->group?->professional;
+            if ($host && $host->id !== $leaving?->id) {
+                $host->notify(new AdminMessageNotification(
+                    'Your group meeting was cancelled',
+                    "Akilil support cancelled \"{$meeting->group->title}\". Reason: {$reason}. Everyone was refunded.",
+                ));
+            }
 
             return $refunded;
         });
@@ -134,7 +139,7 @@ class AdminOperations
                     throw new \DomainException('The wallet no longer holds this amount; it has been spent.');
                 }
                 app(\App\Services\Payments\PaymentGateway::class)
-                    ->refund($tx->gateway_reference ?? (string) $tx->id, (int) $tx->amount_cents);
+                    ->refund($tx->gateway_reference ?? (string) $tx->id, $tx->charged_cents ?? (int) $tx->amount_cents);
                 $wallet->update([
                     'balance_cents' => $wallet->balance_cents - $tx->amount_cents,
                     'version'       => $wallet->version + 1,
@@ -282,6 +287,9 @@ class AdminOperations
 
     public function reactivate(User $user): void
     {
+        if ($user->account_deleted_at) {
+            throw new \DomainException('This person deleted their account. It cannot be restored.');
+        }
         $user->restore();
     }
 

@@ -15,6 +15,7 @@
  * /me uses the default 'api' throttle (60/min/user).
  */
 
+use App\Http\Controllers\Api\AccountDeletionController;
 use App\Http\Controllers\Api\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\Auth\LoginController;
 use App\Http\Controllers\Api\Auth\LogoutController;
@@ -112,6 +113,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     /* /me + profile */
     Route::get('me',                  [MeController::class, 'show'])->name('me.show');
     Route::put('me',                  [MeController::class, 'update'])->name('me.update');
+    Route::delete('me',               AccountDeletionController::class)->middleware('throttle:5,1')->name('me.delete');
     Route::get('me/professional-profile', [MeController::class, 'professionalProfile'])->name('me.professional-profile');
     Route::put('me/professional-profile', [MeController::class, 'updateProfessionalProfile'])->name('me.professional-profile.update');
 

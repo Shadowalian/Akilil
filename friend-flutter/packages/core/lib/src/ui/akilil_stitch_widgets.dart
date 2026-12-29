@@ -408,7 +408,7 @@ class FriendStitchFilterPill extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: 6)],
-                Text(label, style: friendFont(fontSize: 13, fontWeight: FontWeight.w700, color: fg, height: 1.3)),
+                Flexible(child: Text(label, style: friendFont(fontSize: 13, fontWeight: FontWeight.w700, color: fg, height: 1.3))),
               ],
             ),
           ),

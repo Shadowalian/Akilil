@@ -20,6 +20,9 @@ interface PaymentGateway
     /** True when payments through this gateway never move real money. */
     public function isTest(): bool;
 
+    /** True when people can pay in this currency right now. */
+    public function accepts(string $currency): bool;
+
     /**
      * Ask the provider what happened to a checkout. This, not a redirect or
      * a webhook body, is what decides whether a wallet is credited.

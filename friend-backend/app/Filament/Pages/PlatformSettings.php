@@ -72,6 +72,9 @@ class PlatformSettings extends Page implements HasForms
                     $etb('akilil.pricing.max_session_cents', 'Per session (individual, couples, family)'),
                     $etb('akilil.pricing.max_group_seat_cents', 'Per group seat'),
                 ]),
+            Forms\Components\Section::make('Visa and Mastercard from abroad')
+                ->description('Cards are charged in US dollars and the wallet is filled in birr at this rate. Clients see the option once a rate is set and Chapa has switched on dollar payments for Akilil. Enter 0 to turn it off.')
+                ->schema([$etb('akilil.cards.birr_cents_per_usd', 'Birr for 1 US dollar')->maxValue(100000)]),
             Forms\Components\Section::make('Ages and timing')
                 ->columns(2)
                 ->schema([

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Web\AccountDeletionController;
 use App\Http\Controllers\Web\MarketingController;
 use App\Http\Controllers\Web\PasswordResetController;
 use Illuminate\Support\Facades\Route;
@@ -21,6 +22,11 @@ $pages = [
     'privacy',
     'terms',
 ];
+
+Route::get('/delete-account', [AccountDeletionController::class, 'show'])->name('delete-account');
+Route::post('/delete-account', [AccountDeletionController::class, 'destroy'])
+    ->middleware('throttle:5,1')
+    ->name('delete-account.submit');
 
 foreach ($pages as $page) {
     Route::get("/{$page}", [MarketingController::class, 'page'])

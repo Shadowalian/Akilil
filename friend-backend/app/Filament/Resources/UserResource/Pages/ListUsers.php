@@ -29,8 +29,8 @@ class ListUsers extends ListRecords
             'staff'         => Tab::make('Staff')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereHas('roles')),
             'suspended'     => Tab::make('Suspended')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereNotNull('deleted_at'))
-                ->badge(fn () => User::onlyTrashed()->count() ?: null)
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereNotNull('deleted_at')->whereNull('account_deleted_at'))
+                ->badge(fn () => User::onlyTrashed()->whereNull('account_deleted_at')->count() ?: null)
                 ->badgeColor('danger'),
         ];
     }

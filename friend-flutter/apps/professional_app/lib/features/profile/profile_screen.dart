@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:friend_professional/features/auth/app_lock_controller.dart';
 import 'package:friend_professional/l10n/tr.dart';
@@ -39,6 +40,54 @@ class ProfileScreen extends ConsumerWidget {
         ),
       );
       if (ok == true) await ref.read(authControllerProvider).logout();
+    }
+
+    Future<void> deleteAccount() async {
+      final password = TextEditingController();
+      final code = TextEditingController();
+      final needsCode = user?.totpEnabled == true;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('Delete account?')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(tr('This removes your profile, documents and messages. Payment records stay, without your name.')),
+              const SizedBox(height: 12),
+              TextField(controller: password, obscureText: true, decoration: InputDecoration(labelText: tr('Password'))),
+              if (needsCode) ...[
+                const SizedBox(height: 8),
+                TextField(controller: code, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('Authenticator code'))),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(tr('Delete account')),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) {
+        password.dispose();
+        code.dispose();
+        return;
+      }
+      try {
+        await ref.read(authControllerProvider).deleteAccount(password: password.text, code: code.text);
+      } on DioException catch (e) {
+        if (!context.mounted) return;
+        final data = e.response?.data;
+        final message = data is Map && data['message'] is String ? data['message'] as String : tr('Could not delete the account.');
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      } finally {
+        password.dispose();
+        code.dispose();
+      }
     }
 
     Widget group(String label, List<Widget> children) => Padding(
@@ -171,7 +220,10 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ]),
               FriendListGroup(
-                children: [FriendMenuTile(icon: Icons.logout_rounded, title: tr('Log out'), destructive: true, onTap: signOut)],
+                children: [
+                  FriendMenuTile(icon: Icons.logout_rounded, title: tr('Log out'), destructive: true, onTap: signOut),
+                  FriendMenuTile(icon: Icons.delete_outline_rounded, title: tr('Delete account'), destructive: true, onTap: deleteAccount),
+                ],
               ),
               const SizedBox(height: 24),
               Center(child: Text(tr('Akilil Pro v1.0.0'), style: theme.textTheme.labelSmall)),

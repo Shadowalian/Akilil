@@ -165,4 +165,75 @@ class ChapaPaymentTest extends TestCase
         $this->post($topup['checkout_url'], ['outcome' => 'pay'])->assertNotFound();
         $this->assertSame(0, $this->balance($user));
     }
+
+    /** A client with a birr wallet; Chapa's dollar payments are switched on or off. */
+    private function cardClient(bool $usdOn, ?array $verify = null, int $rate = 15000): User
+    {
+        config(['akilil.currency' => 'ETB', 'akilil.cards.birr_cents_per_usd' => $rate]);
+        $this->gateway('testing', 'test', 'CHAPA_TEST_abc', pages: true);
+        Http::fake([
+            '*/v2/payments/methods' => Http::response(['data' => [
+                ['slug' => 'telebirr', 'can_process_payments' => true, 'supported_currencies' => ['ETB' => ['countries' => ['ET' => ['is_enabled' => true]]]]],
+                ['slug' => 'card', 'can_process_payments' => true, 'supported_currencies' => ['USD' => ['countries' => ['ET' => ['is_enabled' => $usdOn]]]]],
+            ]]),
+            '*/v2/payments/hosted' => Http::response(['data' => ['checkout_url' => 'https://checkout.chapa.global/x']]),
+            '*/v2/payments/*/verify' => fn ($r) => Http::response(['data' => ($verify ?? []) + [
+                'merchant_reference' => basename(dirname($r->url())), 'status' => 'SUCCESS', 'amount' => 667, 'currency' => 'USD',
+            ]]),
+            '*/v2/refunds' => Http::response(['data' => ['chapa_reference' => 'r1']]),
+        ]);
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        return $user;
+    }
+
+    public function test_a_card_from_abroad_pays_dollars_and_fills_the_wallet_in_birr(): void
+    {
+        $user = $this->cardClient(usdOn: true);
+        $this->getJson('/api/me/wallet')->assertJsonPath('card_birr_cents_per_usd', 15000);
+        // 1,000 birr at 150 is 6.666… dollars, rounded up.
+        $ref = $this->postJson('/api/wallet/topup', ['amount_cents' => 100000, 'method' => 'international_card'])->assertCreated()->json('reference');
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/hosted') && $r['amount'] === 667 && $r['currency'] === 'USD');
+        // A new rate does not change a payment already under way.
+        config(['akilil.cards.birr_cents_per_usd' => 20000]);
+        $this->postJson("/api/wallet/topup/{$ref}/verify")->assertOk()->assertJson(['status' => 'succeeded', 'amount_cents' => 100000, 'currency' => 'ETB']);
+        $this->assertSame(100000, $this->balance($user));
+
+        // A refund returns the dollars that were charged.
+        app(\App\Services\AdminOperations::class)->refundTransaction(Transaction::where('gateway_reference', $ref)->first(), 'test');
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/refunds') && $r['amount'] === 667);
+        $this->assertSame(0, $this->balance($user));
+    }
+
+    public function test_dollars_must_match_exactly_what_was_asked(): void
+    {
+        foreach ([['amount' => 666], ['amount' => 100000, 'currency' => 'ETB']] as $wrong) {
+            $user = $this->cardClient(usdOn: true, verify: $wrong);
+            $ref = $this->postJson('/api/wallet/topup', ['amount_cents' => 100000, 'method' => 'international_card'])->json('reference');
+            $this->postJson("/api/wallet/topup/{$ref}/verify")->assertJsonPath('status', 'failed');
+            $this->assertSame(0, $this->balance($user));
+            Http::swap(new \Illuminate\Http\Client\Factory());
+        }
+    }
+
+    public function test_the_card_choice_is_hidden_until_it_can_work(): void
+    {
+        foreach ([[false, 15000], [true, 0]] as [$usdOn, $rate]) {
+            \Illuminate\Support\Facades\Cache::flush();
+            Http::swap(new \Illuminate\Http\Client\Factory());
+            $this->cardClient($usdOn, rate: $rate);
+            $this->getJson('/api/me/wallet')->assertOk()->assertJsonPath('card_birr_cents_per_usd', null);
+            $this->postJson('/api/wallet/topup', ['amount_cents' => 100000, 'method' => 'international_card'])->assertStatus(503);
+            // Birr payments are not affected.
+            $this->postJson('/api/wallet/topup', ['amount_cents' => 100000])->assertCreated();
+        }
+    }
+
+    public function test_a_card_payment_is_at_least_one_dollar(): void
+    {
+        $this->cardClient(usdOn: true);
+        $this->postJson('/api/wallet/topup', ['amount_cents' => 14000, 'method' => 'international_card'])->assertStatus(503);
+        $this->postJson('/api/wallet/topup', ['amount_cents' => 15000, 'method' => 'international_card'])->assertCreated();
+    }
 }

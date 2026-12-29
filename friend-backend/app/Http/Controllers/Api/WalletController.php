@@ -30,6 +30,9 @@ class WalletController extends Controller
             'pending_cents'        => $wallet->pending_cents,
             'lifetime_topup_cents' => $wallet->lifetime_topup_cents,
             'lifetime_spent_cents' => $wallet->lifetime_spent_cents,
+            // Birr cents for one US dollar when Visa and Mastercard from
+            // abroad can be used; null hides the choice.
+            'card_birr_cents_per_usd' => $this->wallets->cardRate($wallet->currency),
             // The app shows "Test mode" while this is true.
             'test_mode'            => $this->gateway->isTest(),
         ]);
@@ -58,11 +61,13 @@ class WalletController extends Controller
         $data = $request->validate([
             'amount_cents' => ['required', 'integer', 'min:100', 'max:10000000'],
             'currency'     => ['sometimes', 'string', Rule::in(['USD', 'ETB', 'EUR', 'GBP'])],
+            'method'       => ['sometimes', Rule::in(['local', 'international_card'])],
         ]);
         $result = $this->wallets->beginTopup(
             user: $request->user(),
             amountCents: $data['amount_cents'],
             currency: $this->wallets->walletFor($request->user())->currency,
+            internationalCard: ($data['method'] ?? 'local') === 'international_card',
         );
         return response()->json([
             'checkout_url'   => $result['session']->url,

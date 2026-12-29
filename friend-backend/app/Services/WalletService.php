@@ -49,18 +49,43 @@ class WalletService
     }
 
     /**
+     * Birr cents per US dollar for cards from abroad, or null while they
+     * cannot be used (no rate set, or the provider has no dollar payments).
+     */
+    public function cardRate(string $walletCurrency): ?int
+    {
+        $rate = (int) config('akilil.cards.birr_cents_per_usd');
+
+        return $rate > 0 && $walletCurrency === 'ETB' && $this->gateway->accepts('USD') ? $rate : null;
+    }
+
+    /**
      * Begin a top-up: creates a Transaction in `pending` and returns
      * a CheckoutSession the user is redirected to. On webhook
      * `checkout.session.completed`, the controller calls
      * [completeTopup] to flip the transaction to `succeeded` and
      * credit the wallet.
+     *
+     * $internationalCard: charge US dollars; the wallet still gets
+     * $amountCents in its own currency.
      */
-    public function beginTopup(User $user, int $amountCents, string $currency = 'USD'): array
+    public function beginTopup(User $user, int $amountCents, string $currency = 'USD', bool $internationalCard = false): array
     {
         TestMoney::mustBeGone($this->gateway);
         $wallet = $this->walletFor($user, $currency);
 
-        $tx = DB::transaction(function () use ($user, $wallet, $amountCents, $currency) {
+        [$charge, $chargeCurrency] = [$amountCents, $currency];
+        if ($internationalCard) {
+            $rate = $this->cardRate($currency)
+                ?? throw new GatewayException('International cards are not available right now. Please choose another way to pay.');
+            // Rounded up to the cent, and at least Chapa's minimum of 1 dollar.
+            [$charge, $chargeCurrency] = [intdiv($amountCents * 100 + $rate - 1, $rate), 'USD'];
+            if ($charge < 100) {
+                throw new GatewayException('Card payments start at 1 US dollar. Please choose a larger amount.');
+            }
+        }
+
+        $tx = DB::transaction(function () use ($user, $wallet, $amountCents, $currency, $charge, $chargeCurrency) {
             return Transaction::create([
                 'wallet_id'   => $wallet->id,
                 'user_id'     => $user->id,
@@ -68,13 +93,15 @@ class WalletService
                 'status'      => 'pending',
                 'amount_cents' => $amountCents,
                 'currency'    => $currency,
+                'charged_cents'    => $charge,
+                'charged_currency' => $chargeCurrency,
             ]);
         });
 
         try {
             $session = $this->gateway->createCheckoutSession(
-                amountCents: $amountCents,
-                currency: $currency,
+                amountCents: $charge,
+                currency: $chargeCurrency,
                 successUrl: route('payments.return'),
                 cancelUrl:  route('payments.return', ['status' => 'cancel']),
                 metadata: ['transaction_id' => $tx->id, 'user_id' => $user->id],
@@ -113,7 +140,9 @@ class WalletService
 
         $reason = 'payment_failed';
         if ($payment->status === VerifiedPayment::SUCCEEDED) {
-            if ($payment->amountCents >= $tx->amount_cents && $payment->currency === $tx->currency) {
+            // Older top-ups were always charged in the wallet's own currency.
+            if ($payment->amountCents >= ($tx->charged_cents ?? $tx->amount_cents)
+                && $payment->currency === ($tx->charged_currency ?? $tx->currency)) {
                 return $this->completeTopup($gatewayReference, $payment->details);
             }
             $reason = 'amount_mismatch';
@@ -246,7 +275,7 @@ class WalletService
         return DB::transaction(function () use ($original, $reason) {
             $ref = $this->gateway->refund(
                 gatewayReference: $original->gateway_reference ?? $original->id,
-                amountCents: $original->amount_cents,
+                amountCents: $original->charged_cents ?? $original->amount_cents,
             );
             $tx = Transaction::create([
                 'wallet_id'   => $original->wallet_id,

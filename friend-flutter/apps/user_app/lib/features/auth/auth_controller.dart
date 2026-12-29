@@ -227,6 +227,17 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// `DELETE /api/me` — deletes the account, then signs out locally.
+  Future<void> deleteAccount({required String password, String? code}) async {
+    await _dio.delete('/me', data: {
+      'password': password,
+      if (code != null && code.isNotEmpty) 'code': code,
+    });
+    await _storage.clear();
+    _user = null;
+    notifyListeners();
+  }
+
   /// Re-fetch `/me` after a profile or security change.
   Future<void> refreshUser() async {
     final me = await _dio.get<Map<String, dynamic>>('/me');

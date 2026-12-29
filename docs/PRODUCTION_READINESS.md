@@ -40,7 +40,7 @@ Status: **not ready for public launch yet.** The apps and API are feature-comple
 7. **Mobile release.**
    - Android: signing, https-only traffic and camera/microphone requests are in place. You create the key.
    - iPhone: needs a Mac and an Apple developer account.
-   - **Still open:** the stores require account deletion inside the app, and the privacy page already promises it. It does not exist yet.
+   - Account deletion is in both apps and on `/delete-account`. Payment records stay, with personal details removed.
    - The app IDs (`app.akilil.user` and `app.akilil.pro`) are permanent once published.
 8. **Human review:**
    - A native speaker reviews the Amharic.
